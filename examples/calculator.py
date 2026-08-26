@@ -11,8 +11,8 @@ def divide(a, b, precision=3):
         raise ValueError("Division par zéro")
     return round(a / b, precision)
 
-def power(a, b):
-    return a ** b
+def power(a, c):
+    return a ** c
 
 def subtract(a, b):
     return a - b
