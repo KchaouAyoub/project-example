@@ -7,15 +7,7 @@ def clean_data(data: list, remove_empty: bool = True) -> list:
     if remove_empty:
         result = [x for x in result if x != ""]
     return result 
-def normalize_data(data: list) -> list:
-    """Normalise les données entre 0 et 1"""
-    if not data:
-        return []
-    min_val = min(data)
-    max_val = max(data)
-    if max_val == min_val:
-        return [0.0] * len(data)
-    return [(x - min_val) / (max_val - min_val) for x in data]
+
 
 def filter_by_threshold(data: list, threshold: float) -> list:
     """Filtre les données selon un seuil"""
