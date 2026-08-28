@@ -15,7 +15,7 @@ def count_vowels(text: str) -> int:
     return sum(1 for c in text if c in vowels)
 
 
-def capitalize_words(text: str) -> str:
+def capitalize_words(text: str, ch: str) -> str:
     """Met en majuscule chaque mot"""
     return ' '.join(word.capitalize() for word in text.split())
 

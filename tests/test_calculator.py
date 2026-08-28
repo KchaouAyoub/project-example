@@ -1,16 +1,28 @@
-#test_calculator.py - Version 2
+import pytest
 
-from math_lib.calculator import add, divide, multiply, power
+from examples.calculator import add, divide, multiply, power
 
-"""def test_add():
-    assert add(2, 3) == 5"""
+@pytest.mark.metadata(
+    id="1", author="ayoubkchaw", domain="MATH", maxSeverity="major"
+)
+def test_add():
+    assert add(2, 3) == 5
 
+@pytest.mark.metadata(
+    id="2", author="fawzikchaw", domain="MATH", maxSeverity="minor"
+)
 def test_multiply():
     assert multiply(2, 3) == 6
 
+@pytest.mark.metadata(
+    id="3", author="emnakamoun", domain="MATH", maxSeverity="critical"
+)
 def test_divide():
     assert divide(10, 2) == 5
 
+@pytest.mark.metadata(
+    id="4", author="ayoubkchaw", domain="EXCEPTION", maxSeverity="major"
+)
 def test_divide_by_zero():
     try:
         divide(10, 0)
