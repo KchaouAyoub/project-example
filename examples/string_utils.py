@@ -9,15 +9,8 @@ import time
 
 
 
-def count_vowels(text: str) -> int:
-    """Compte les voyelles standard a, e, i, o, u, sans tenir compte de y."""
-    vowels = 'aeiouAEIOU'
-    return sum(1 for c in text if c in vowels)
 
 
-def capitalize_words(text: str, ch: str) -> str:
-    """Met en majuscule chaque mot"""
-    return ' '.join(word.capitalize() for word in text.split())
 
 
 def timer(func):
