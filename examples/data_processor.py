@@ -25,7 +25,7 @@ def normalize_data(data: list, *, min_value=None, max_value=None) -> list:
     return [(x - min_value) / (max_value - min_value) for x in data]
 
 
-def filter_by_threshold(data: list, threshold: float) -> list:
+def filter_by_threshold(data: list, threshold: float,i: int) -> list:
     """Filtre les éléments supérieurs ou égaux au seuil."""
     return [x for x in data if x >= threshold]              
 
