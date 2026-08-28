@@ -26,9 +26,8 @@ def normalize_data(data: list, *, min_value=None, max_value=None) -> list:
 
 
 def filter_by_threshold(data: list, threshold: float) -> list:
-    """Filtre les données selon un seuil"""
-    return [x for x in data if x >= threshold]
-
+    """Filtre les éléments supérieurs ou égaux au seuil."""
+    return [x for x in data if x >= threshold]              
 
 class DataAnalyzer:
     """Analyseur de données"""
