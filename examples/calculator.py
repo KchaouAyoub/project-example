@@ -14,7 +14,7 @@ def divide(a, c, precision=3):
 def power(a, c):
     return a ** c
 
-def subtract(a, c):
+def subtract(a, b):
     return a - b
 def divide_by_two(a):
     return a / 2
