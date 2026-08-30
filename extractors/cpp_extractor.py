@@ -1,7 +1,3 @@
-"""
-extractors/cpp_extractor.py - Extracteur leger pour C et C++
-"""
-
 import hashlib
 import re
 from typing import List, Dict, Any

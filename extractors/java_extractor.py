@@ -8,7 +8,6 @@ except ImportError:
     javalang = None
 
 class JavaExtractor(BaseExtractor):
-    """Extracteur pour le langage Java."""
     
     def extract(self, code: str, filename: str = "<memory>") -> List[Dict[str, Any]]:
         if javalang is None:
@@ -44,7 +43,7 @@ class JavaExtractor(BaseExtractor):
                     # Modificateurs (public, static, etc.)
                     decorators = []
                     if node.modifiers:
-                        decorators = node.modifiers
+                        decorators = sorted(set(str(modifier) for modifier in node.modifiers))
                     
                     # Vérifier les annotations
                     if node.annotations:
@@ -79,7 +78,7 @@ class JavaExtractor(BaseExtractor):
                     
                     decorators = []
                     if node.modifiers:
-                        decorators = node.modifiers
+                        decorators = sorted(set(str(modifier) for modifier in node.modifiers))
                     
                     functions.append({
                         'name': f"{name} (constructeur)",

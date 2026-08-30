@@ -191,7 +191,11 @@ def check_git(repo_path: str):
 def analyze(request: AnalysisRequest):
     try:
         changes = detect_changes(request.repo_path, request.old_ref, request.new_ref)
-        changed_funcs = [f['name'] for f in changes['modified']] + [f['name'] for f in changes['added']] + [f['name'] for f in changes['removed']]
+        changed_funcs = (
+            [{"name": f["name"], "file": f.get("file", "")} for f in changes["modified"]]
+            + [{"name": f["name"], "file": f.get("file", "")} for f in changes["added"]]
+            + [{"name": f["name"], "file": f.get("file", "")} for f in changes["removed"]]
+        )
         impacted = []
         if changed_funcs:
             for d in find_test_dirs(request.repo_path):

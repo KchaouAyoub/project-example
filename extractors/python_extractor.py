@@ -14,7 +14,7 @@ class PythonExtractor(BaseExtractor):
     def extract(self, code: str, filename: str = "<memory>") -> List[Dict[str, Any]]:
         functions: List[Dict[str, Any]] = []
         try:
-            tree = ast.parse(code, filename=filename)
+            tree = ast.parse(code.lstrip("\ufeff"), filename=filename)
         except (SyntaxError, ValueError, TypeError):
             return functions
 

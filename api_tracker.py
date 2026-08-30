@@ -1,6 +1,7 @@
 import os
 import sys
 import ast
+import re
 import json
 import argparse
 import subprocess
@@ -158,36 +159,74 @@ def read_local(repo: str, path: str) -> str:
 
 # Tests impactés
 
+def _language_from_path(file_path: str) -> str | None:
+    ext = os.path.splitext(file_path or "")[1].lower()
+    mapping = {
+        ".py": "PYTHON",
+        ".java": "JAVA",
+        ".c": "CPP",
+        ".cc": "CPP",
+        ".cpp": "CPP",
+        ".cxx": "CPP",
+        ".h": "CPP",
+        ".hh": "CPP",
+        ".hpp": "CPP",
+    }
+    return mapping.get(ext)
+
+
+def _normalize_test_domain(value: str | None) -> str | None:
+    if not value:
+        return None
+    domain = value.strip().upper()
+    if domain in {"PYTHON", "MATH", "EXCEPTION", "PY"}:
+        return "PYTHON"
+    if domain in {"JAVA"}:
+        return "JAVA"
+    if domain in {"CPP", "CPLUSPLUS", "C++"}:
+        return "CPP"
+    return None
+
+
 def find_impacted_tests(test_path: str, changed_funcs: List[str]) -> List[str]:
     impacted = set()
     try:
         with open(test_path, 'r', encoding='utf-8') as f:
             content = f.read()
         tree = ast.parse(content)
-        short_names = {n.split('.')[-1] for n in changed_funcs}
-        class Visitor(ast.NodeVisitor):
-            def __init__(self):
-                self.current = None
-            def visit_FunctionDef(self, node):
-                prev = self.current
-                self.current = node.name
-                self.generic_visit(node)
-                self.current = prev
-            def visit_AsyncFunctionDef(self, node):
-                prev = self.current
-                self.current = node.name
-                self.generic_visit(node)
-                self.current = prev
-            def visit_Call(self, node):
-                name = None
-                if isinstance(node.func, ast.Name):
-                    name = node.func.id
-                elif isinstance(node.func, ast.Attribute):
-                    name = node.func.attr
-                if name in short_names and self.current:
-                    impacted.add(self.current)
-                self.generic_visit(node)
-        Visitor().visit(tree)
+        symbol_languages: List[tuple[str, str | None]] = []
+        for item in changed_funcs:
+            if isinstance(item, dict):
+                symbol = str(item.get('name', ''))
+                change_lang = _normalize_test_domain(_language_from_path(str(item.get('file', ''))))
+            else:
+                symbol = str(item)
+                change_lang = None
+            if symbol:
+                symbol_languages.append((symbol.split('.')[-1], change_lang))
+
+        if not symbol_languages:
+            return []
+
+        def test_matches(node: ast.AST) -> bool:
+            name = getattr(node, 'name', '')
+            if not name.startswith('test'):
+                return False
+            metadata = extract_test_metadata(test_path, name)
+            test_domain = _normalize_test_domain(metadata.get('domain'))
+            segment = ast.get_source_segment(content, node) or ''
+            for symbol, change_lang in symbol_languages:
+                if not re.search(rf'(?<![A-Za-z0-9_]){re.escape(symbol)}(?![A-Za-z0-9_])', segment):
+                    continue
+                if change_lang and test_domain and change_lang != test_domain:
+                    continue
+                return True
+            return False
+
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and test_matches(node):
+                impacted.add(node.name)
+
     except Exception:
         pass
     return sorted(impacted)
@@ -291,47 +330,34 @@ def find_test_dirs(repo: str) -> List[str]:
     return sorted(dirs)
 
 
+def _json_safe(value):
+    if isinstance(value, set):
+        return sorted(value)
+    if isinstance(value, list):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    return value
+
+
 def build_notification_message(repo: str, changes: Dict, impacted_tests: List[str]) -> str:
-    lines = [
-        "API Change Tracker",
-        f"Date de l'analyse: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
-        f"Repository: {os.path.abspath(repo)}",
-        "",
-        "Résumé des changements:",
-        f"- Ajoutées: {len(changes.get('added', []))}",
-        f"- Supprimées: {len(changes.get('removed', []))}",
-        f"- Modifiées: {len(changes.get('modified', []))}",
-        "",
-        "Tests impactés:",
-    ]
-    lines.extend(f"- {test}" for test in impacted_tests)
-
-    if changes.get("added"):
-        lines.extend(["", "Fonctions ajoutées:"])
-        for function in changes.get("added", []):
-            params = ", ".join(function.get("params", []))
-            return_type = function.get("return_type", "Any")
-            lines.append(f"- {function.get('file', '')}::{function['name']}({params}) -> {return_type}")
-
-    if changes.get("removed"):
-        lines.extend(["", "Fonctions supprimées:"])
-        for function in changes.get("removed", []):
-            params = ", ".join(function.get("params", []))
-            return_type = function.get("return_type", "Any")
-            lines.append(f"- {function.get('file', '')}::{function['name']}({params}) -> {return_type}")
-
-    if changes.get("modified"):
-        lines.extend(["", "Fonctions modifiées:"])
-        for function in changes.get("modified", []):
-            old_params = ", ".join(function.get("old_params", []))
-            new_params = ", ".join(function.get("new_params", []))
-            lines.append(
-                f"- {function.get('file', '')}::{function['name']}: "
-                f"({old_params}) -> ({new_params}); "
-                f"retour {function.get('old_return', 'Any')} -> "
-                f"{function.get('new_return', 'Any')}"
-            )
-    return "\n".join(lines)
+    payload = {
+        "analysis_date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "repository": repo,
+        "repository_path": os.path.abspath(repo),
+        "summary": {
+            "added": len(changes.get("added", [])),
+            "removed": len(changes.get("removed", [])),
+            "modified": len(changes.get("modified", [])),
+        },
+        "impacted_tests": impacted_tests,
+        "changes": {
+            "added": changes.get("added", []),
+            "removed": changes.get("removed", []),
+            "modified": changes.get("modified", []),
+        },
+    }
+    return json.dumps(_json_safe(payload), ensure_ascii=False, indent=2)
 
 
 def send_email_notification(recipient: str, subject: str, body: str) -> None:
@@ -350,7 +376,12 @@ def send_email_notification(recipient: str, subject: str, body: str) -> None:
     message["From"] = sender
     message["To"] = recipient
     message["Subject"] = subject
-    message.set_content(body)
+    message.add_attachment(
+        body.encode("utf-8"),
+        maintype="application",
+        subtype="json",
+        filename="API_change.json",
+    )
     with smtplib.SMTP_SSL(host, port) as smtp:
         smtp.login(sender, password)
         smtp.send_message(message)
@@ -487,7 +518,11 @@ def main():
     args = parser.parse_args()
     try:
         changes = detect_changes(args.path, args.old_ref, args.new_ref, args.verbose)
-        changed_funcs = [f['name'] for f in changes['modified']] + [f['name'] for f in changes['added']] + [f['name'] for f in changes['removed']]
+        changed_funcs = (
+            [{"name": f["name"], "file": f.get("file", "")} for f in changes["modified"]]
+            + [{"name": f["name"], "file": f.get("file", "")} for f in changes["added"]]
+            + [{"name": f["name"], "file": f.get("file", "")} for f in changes["removed"]]
+        )
         impacted = []
         if changed_funcs:
             for d in find_test_dirs(args.path):
