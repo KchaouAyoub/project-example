@@ -9,7 +9,7 @@ def clean_data(data: list, remove_empty: bool = True) -> list:
     return result
 
 
-def normalize_data(data: list, *, min_value=None, max_value=None) -> list:
+def normalize_data(data: list, *, min_value=0, max_value=1) -> list:
     """Normalise une liste sur l'intervalle [0, 1]."""
     if not data:
         return []
