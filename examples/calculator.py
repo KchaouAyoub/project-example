@@ -1,7 +1,7 @@
 # math_lib/calculator.py - Version 2
 
-def add(a: int, b: int, c: int = 0) -> int: 
-    return a + b + c
+def add(a: int, b: int) -> int: 
+    return a + b 
 
 def multiply(a: float, b: float, c: float = 1) -> float:
     return a * b * c
