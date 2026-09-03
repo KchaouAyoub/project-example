@@ -14,6 +14,38 @@ from extractors import SUPPORTED_EXTENSIONS, extract_functions as extract_source
 
 # Gestion des erreurs (sans UnicodeError)
 
+ERROR_CODES = {
+    "invalid_repo": "INVALID_GIT_REPO",
+    "invalid_ref": "INVALID_REF",
+    "missing_path": "MISSING_PATH",
+    "mixed_paths": "MIXED_FILE_DIRECTORY",
+    "read_file": "FILE_READ_ERROR",
+}
+
+
+class TrackerError(Exception):
+    def __init__(self, code: str, message: str, **details):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.details = details
+
+
+def error_payload(exception: Exception) -> Dict[str, Any]:
+    if isinstance(exception, TrackerError):
+        return {
+            "status": "error",
+            "code": exception.code,
+            "message": exception.message,
+            "details": exception.details,
+        }
+    return {
+        "status": "error",
+        "code": "UNEXPECTED_ERROR",
+        "message": str(exception),
+        "details": {"type": type(exception).__name__},
+    }
+
 def error(msg: str):
     try:
         print(f"\033[91m[ERREUR] {msg}\033[0m")
@@ -157,6 +189,38 @@ def read_local(repo: str, path: str) -> str:
     with open(full, 'r', encoding='utf-8') as f:
         return f.read()
 
+
+def local_reference_files(path: str) -> Dict[str, str]:
+    if os.path.isfile(path):
+        return {os.path.basename(path): path}
+    return {
+        relative: os.path.join(path, relative)
+        for relative in list_py_local(path)
+    }
+
+
+def resolve_local_references(old_ref: str, new_ref: str):
+    old_path = os.path.abspath(old_ref) if os.path.exists(old_ref) else None
+    new_path = os.path.abspath(new_ref) if os.path.exists(new_ref) else None
+    if not old_path and not new_path:
+        return None
+    if not old_path or not new_path:
+        missing = old_ref if not old_path else new_ref
+        raise TrackerError(
+            ERROR_CODES["missing_path"],
+            f"Le chemin local '{missing}' n'existe pas.",
+            old_ref=old_ref,
+            new_ref=new_ref,
+        )
+    if os.path.isfile(old_path) != os.path.isfile(new_path):
+        raise TrackerError(
+            ERROR_CODES["mixed_paths"],
+            "Les références locales doivent être deux fichiers ou deux dossiers.",
+            old_ref=old_ref,
+            new_ref=new_ref,
+        )
+    return old_path, new_path
+
 # Tests impactés
 
 def _language_from_path(file_path: str) -> str | None:
@@ -188,6 +252,14 @@ def _normalize_test_domain(value: str | None) -> str | None:
     return None
 
 
+def _infer_test_domain(segment: str) -> str | None:
+    if re.search(r"\b(public|private|protected)\s+(?:static\s+)?[\w<>]+\s+\w+\s*\(", segment):
+        return "JAVA"
+    if re.search(r"(?:#include\s*[<\"]|\b(?:int|float|double|void)\s+\w+\s*\([^)]*\)\s*\{)", segment):
+        return "CPP"
+    return "PYTHON"
+
+
 def find_impacted_tests(test_path: str, changed_funcs: List[str]) -> List[str]:
     impacted = set()
     try:
@@ -215,12 +287,26 @@ def find_impacted_tests(test_path: str, changed_funcs: List[str]) -> List[str]:
             metadata = extract_test_metadata(test_path, name)
             test_domain = _normalize_test_domain(metadata.get('domain'))
             segment = ast.get_source_segment(content, node) or ''
+            inferred_domain = _infer_test_domain(segment)
+            python_calls = {
+                child.func.id
+                for child in ast.walk(node)
+                if isinstance(child, ast.Call) and isinstance(child.func, ast.Name)
+            }
+            python_calls.update({
+                child.func.attr
+                for child in ast.walk(node)
+                if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute)
+            })
             for symbol, change_lang in symbol_languages:
-                if not re.search(rf'(?<![A-Za-z0-9_]){re.escape(symbol)}(?![A-Za-z0-9_])', segment):
+                effective_domain = test_domain or inferred_domain
+                if change_lang and effective_domain and change_lang != effective_domain:
                     continue
-                if change_lang and test_domain and change_lang != test_domain:
-                    continue
-                return True
+                if change_lang == "PYTHON":
+                    if symbol in python_calls:
+                        return True
+                elif re.search(rf'(?<![A-Za-z0-9_]){re.escape(symbol)}(?![A-Za-z0-9_])', segment):
+                    return True
             return False
 
         for node in ast.walk(tree):
@@ -391,16 +477,18 @@ def send_email_notification(recipient: str, subject: str, body: str) -> None:
 def detect_changes(repo: str, old_ref: str, new_ref: str, verbose: bool = False) -> Dict:
     changes = {'added': [], 'removed': [], 'modified': []}
 
-    old_dir = os.path.abspath(old_ref) if os.path.isdir(old_ref) else None
-    new_dir = os.path.abspath(new_ref) if os.path.isdir(new_ref) else None
-    if old_dir or new_dir:
-        if not old_dir or not new_dir:
-            raise ValueError("old-ref et new-ref doivent être deux dossiers existants")
-        old_files = set(list_py_local(old_dir))
-        new_files = set(list_py_local(new_dir))
-        for path in sorted(old_files | new_files):
-            old_src = read_local(old_dir, path) if path in old_files else ''
-            new_src = read_local(new_dir, path) if path in new_files else ''
+    local_refs = resolve_local_references(old_ref, new_ref)
+    if local_refs:
+        old_path, new_path = local_refs
+        old_files = local_reference_files(old_path)
+        new_files = local_reference_files(new_path)
+        for path in sorted(old_files.keys() | new_files.keys()):
+            old_src = read_local(
+                os.path.dirname(old_files[path]), os.path.basename(old_files[path])
+            ) if path in old_files else ''
+            new_src = read_local(
+                os.path.dirname(new_files[path]), os.path.basename(new_files[path])
+            ) if path in new_files else ''
             file_changes = compare_apis(
                 extract_functions(old_src, path),
                 extract_functions(new_src, path)
@@ -411,7 +499,22 @@ def detect_changes(repo: str, old_ref: str, new_ref: str, verbose: bool = False)
         return changes
 
     if not is_git_repo(repo):
-        raise ValueError(f"{repo} n'est pas un repo Git")
+        raise TrackerError(
+            ERROR_CODES["invalid_repo"],
+            f"'{repo}' n'est pas un dépôt Git valide.",
+            repository=repo,
+        )
+    for ref in (old_ref, new_ref):
+        try:
+            git_cmd(repo, 'rev-parse', '--verify', ref)
+        except RuntimeError as exc:
+            raise TrackerError(
+                ERROR_CODES["invalid_ref"],
+                f"La référence Git '{ref}' n'existe pas.",
+                reference=ref,
+                repository=repo,
+                reason=str(exc),
+            ) from exc
     if old_ref == new_ref:
         old_files = set(list_py_at_ref(repo, old_ref))
         new_files = set(list_py_local(repo))
@@ -515,6 +618,7 @@ def main():
         help="Destinataire unique optionnel, sinon mapping author -> email"
     )
     parser.add_argument('--verbose', '-v', action='store_true', help="Mode détaillé")
+    parser.add_argument('--json', action='store_true', help="Sortie JSON uniquement")
     args = parser.parse_args()
     try:
         changes = detect_changes(args.path, args.old_ref, args.new_ref, args.verbose)
@@ -543,14 +647,32 @@ def main():
             generate_html_report(changes, impacted, args.output)
             print(f"Rapport généré: {args.output}")
         else:
-            print(f"\nRésumé:")
-            print(f"  Ajoutées: {len(changes['added'])}")
-            print(f"  Supprimées: {len(changes['removed'])}")
-            print(f"  Modifiées: {len(changes['modified'])}")
-            if impacted:
-                print(f"  Tests impactés: {len(impacted)}")
+            result = {
+                "status": "success",
+                "summary": {
+                    "added": len(changes['added']),
+                    "removed": len(changes['removed']),
+                    "modified": len(changes['modified']),
+                    "impacted_tests": len(impacted),
+                },
+            }
+            if args.json:
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+            else:
+                print("\nRésumé:")
+                print(f"  Ajoutées: {result['summary']['added']}")
+                print(f"  Supprimées: {result['summary']['removed']}")
+                print(f"  Modifiées: {result['summary']['modified']}")
+                if impacted:
+                    print(f"  Tests impactés: {result['summary']['impacted_tests']}")
     except Exception as e:
-        print(f"Erreur: {e}")
+        payload = error_payload(e)
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        else:
+            print(f"Erreur [{payload['code']}]: {payload['message']}")
+            for key, value in payload.get('details', {}).items():
+                print(f"  {key}: {value}")
         sys.exit(1)
 
 if __name__ == "__main__":
