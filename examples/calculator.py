@@ -6,11 +6,12 @@ def add(a: int, b: int) -> int:
 def multiply(a: float, b: float, c: float = 1) -> float:
     return a * b * c
 
-def divide(a, b, precision=3):
+def divide(a: int, b: float, precision: int = 2) -> float:
     if b == 0:
         raise ValueError("Division par zéro")
-    return round(a / b  , precision)
-
+    return round(a / b, precision)
+def square(a: float) -> float:
+    return a ** 2   
 def power(a, b):
     return a ** b
 

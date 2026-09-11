@@ -1,6 +1,6 @@
 import pytest
 
-from examples.calculator import add, divide, multiply, power
+from examples.calculator import add, divide, multiply, power, square
 
 @pytest.mark.metadata(
     id="1", author="ayoubkchaw", domain="MATH", maxSeverity="major"
@@ -28,6 +28,14 @@ def test_divide_by_zero():
         divide(10, 0)
     except ValueError:
         pass
+@pytest.mark.metadata(
+    id="5", author="ayoubkchaw", domain="MATH", maxSeverity="minor"
+)
+def test_square():
+    assert square(4) == 16
 
+@pytest.mark.metadata(
+    id="6", author="ayoubkchaw", domain="MATH", maxSeverity="minor"
+)
 def test_power():
     assert power(2, 3) == 8

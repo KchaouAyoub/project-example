@@ -15,7 +15,7 @@ from extractors import SUPPORTED_EXTENSIONS, extract_functions as extract_source
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 try:
-    from api_tracker import detect_changes, is_git_repo, find_test_dirs, find_impacted_tests
+    from api_tracker import detect_changes, is_git_repo, find_test_dirs, find_impacted_tests, iter_test_files
 except ImportError:
     print("api_tracker.py non trouvé")
     sys.exit(1)
@@ -107,21 +107,25 @@ def compare_functions_deep(old_funcs: List[Dict], new_funcs: List[Dict]) -> Dict
                 changes['modified'].append({
                     'name': name,
                     'file': new_func.get('file', ''),
-                    'old_params': old_params,
-                    'new_params': new_params,
-                    'old_param_types': old_param_types,
-                    'new_param_types': new_param_types,
-                    'old_return': old_return,
-                    'new_return': new_return,
-                    'old_async': old_async,
-                    'new_async': new_async,
                     'params_added': [p for p in new_params if p not in old_params],
                     'params_removed': [p for p in old_params if p not in new_params],
                     'param_types_changed': param_types_changed,
-                    'old_signature': old_func.get('signature', name),
-                    'new_signature': new_func.get('signature', name),
                     'body_changed': body_changed
                 })
+                modified = changes['modified'][-1]
+                if params_changed:
+                    modified.update({'old_params': old_params, 'new_params': new_params})
+                if param_types_changed:
+                    modified.update({'old_param_types': old_param_types, 'new_param_types': new_param_types})
+                if return_changed:
+                    modified.update({'old_return': old_return, 'new_return': new_return})
+                if async_changed:
+                    modified.update({'old_async': old_async, 'new_async': new_async})
+                if old_func.get('signature', name) != new_func.get('signature', name):
+                    modified.update({
+                        'old_signature': old_func.get('signature', name),
+                        'new_signature': new_func.get('signature', name),
+                    })
     
     return changes
 
@@ -198,11 +202,8 @@ def analyze(request: AnalysisRequest):
         )
         impacted = []
         if changed_funcs:
-            for d in find_test_dirs(request.repo_path):
-                for root, _, files in os.walk(d):
-                    for f in files:
-                        if f.endswith('.py'):
-                            impacted.extend(find_impacted_tests(os.path.join(root, f), changed_funcs))
+            for test_file in iter_test_files(request.repo_path):
+                impacted.extend(find_impacted_tests(test_file, changed_funcs))
             impacted = sorted(set(impacted))
         return {
             "total": len(changes['added']) + len(changes['removed']) + len(changes['modified']),
@@ -317,11 +318,8 @@ def generate_report(request: AnalysisRequest):
             changed_funcs = [f['name'] for f in changes['modified']] + [f['name'] for f in changes['added']] + [f['name'] for f in changes['removed']]
             impacted = []
             if changed_funcs:
-                for d in find_test_dirs(request.repo_path):
-                    for root, _, files in os.walk(d):
-                        for f in files:
-                            if f.endswith('.py'):
-                                impacted.extend(find_impacted_tests(os.path.join(root, f), changed_funcs))
+                for test_file in iter_test_files(request.repo_path):
+                    impacted.extend(find_impacted_tests(test_file, changed_funcs))
                 impacted = sorted(set(impacted))
         else:
             snapshot_path = os.path.join(request.repo_path, '.api_snapshot.json')

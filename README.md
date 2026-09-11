@@ -219,9 +219,10 @@ $env:API_TRACKER_SMTP_HOST = "smtp.gmail.com"
 $env:API_TRACKER_SMTP_PORT = "465"
 $env:API_TRACKER_SMTP_USER = "expediteur@example.com"
 $env:API_TRACKER_SMTP_PASSWORD = "mot-de-passe-ou-mot-de-passe-application"
+$env:API_TRACKER_SMTP_FROM_NAME = "API Change Tracker"
 ```
 
-Le mot de passe n'est pas enregistré par le programme. Pour Gmail, un mot de passe d'application peut être nécessaire. Ne placez jamais un mot de passe réel dans Git.
+Ces variables sont lues automatiquement à chaque envoi : le programme ne demande donc plus l'adresse ni le mot de passe dans le terminal. Le nom d'expéditeur est `API Change Tracker` par défaut. Pour Gmail, un mot de passe d'application peut être nécessaire. Ne placez jamais un mot de passe réel dans Git.
 
 ## Rapports
 

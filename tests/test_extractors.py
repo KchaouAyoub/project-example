@@ -147,6 +147,28 @@ def test_cpp_parameter_type_change_is_detected():
     assert changes["modified"][0]["param_types_changed"] is True
 
 
+def test_body_only_change_omits_unchanged_signature_details():
+    old_code = "def add(a, b):\n    return a + b"
+    new_code = "def add(a, b):\n    return a - b"
+
+    changes = compare_apis(
+        extract_functions(old_code, "calculator.py"),
+        extract_functions(new_code, "calculator.py"),
+    )
+
+    modified = changes["modified"][0]
+    assert modified["body_changed"] is True
+    for field in (
+        "old_params",
+        "new_params",
+        "old_param_types",
+        "new_param_types",
+        "old_signature",
+        "new_signature",
+    ):
+        assert field not in modified
+
+
 @pytest.mark.metadata(
     id="48",
     author="emnakamoun",

@@ -6,13 +6,12 @@ import json
 import argparse
 import subprocess
 import smtplib
-import getpass
 from email.message import EmailMessage
 from typing import List, Dict, Any, Set
 from datetime import datetime
 from extractors import SUPPORTED_EXTENSIONS, extract_functions as extract_source_functions
 
-# Gestion des erreurs (sans UnicodeError)
+# Gestion des erreurs 
 
 ERROR_CODES = {
     "invalid_repo": "INVALID_GIT_REPO",
@@ -113,21 +112,25 @@ def compare_apis(v1: List[Dict], v2: List[Dict]) -> Dict:
                 changes['modified'].append({
                     'name': name,
                     'file': func2.get('file', ''),
-                    'old_params': old_params,
-                    'new_params': new_params,
-                    'old_param_types': old_param_types,
-                    'new_param_types': new_param_types,
-                    'old_return': old_return,
-                    'new_return': new_return,
-                    'old_async': old_async,
-                    'new_async': new_async,
                     'params_added': [p for p in new_params if p not in old_params],
                     'params_removed': [p for p in old_params if p not in new_params],
                     'param_types_changed': old_param_types != new_param_types,
-                    'old_signature': func1.get('signature', name),
-                    'new_signature': func2.get('signature', name),
                     'body_changed': body_changed,
                 })
+                modified = changes['modified'][-1]
+                if old_params != new_params:
+                    modified.update({'old_params': old_params, 'new_params': new_params})
+                if old_param_types != new_param_types:
+                    modified.update({'old_param_types': old_param_types, 'new_param_types': new_param_types})
+                if old_return != new_return:
+                    modified.update({'old_return': old_return, 'new_return': new_return})
+                if old_async != new_async:
+                    modified.update({'old_async': old_async, 'new_async': new_async})
+                if func1.get('signature', name) != func2.get('signature', name):
+                    modified.update({
+                        'old_signature': func1.get('signature', name),
+                        'new_signature': func2.get('signature', name),
+                    })
     return changes
 
 # Git
@@ -265,7 +268,8 @@ def find_impacted_tests(test_path: str, changed_funcs: List[str]) -> List[str]:
     try:
         with open(test_path, 'r', encoding='utf-8') as f:
             content = f.read()
-        tree = ast.parse(content)
+        is_python = os.path.splitext(test_path)[1].lower() == '.py'
+        tree = ast.parse(content) if is_python else None
         symbol_languages: List[tuple[str, str | None]] = []
         for item in changed_funcs:
             if isinstance(item, dict):
@@ -278,6 +282,15 @@ def find_impacted_tests(test_path: str, changed_funcs: List[str]) -> List[str]:
                 symbol_languages.append((symbol.split('.')[-1], change_lang))
 
         if not symbol_languages:
+            return []
+
+        if tree is None:
+            inferred_domain = _infer_test_domain(content)
+            for symbol, change_lang in symbol_languages:
+                if change_lang and inferred_domain and change_lang != inferred_domain:
+                    continue
+                if re.search(rf'(?<![A-Za-z0-9_]){re.escape(symbol)}(?![A-Za-z0-9_])', content):
+                    return [os.path.splitext(os.path.basename(test_path))[0]]
             return []
 
         def test_matches(node: ast.AST) -> bool:
@@ -324,6 +337,8 @@ TEST_OWNER_EMAILS = {
     "emnakamoun": "kamounemna94@gmail.com",
     "unknown": "team-backend@company.com",
 }
+
+TEST_EXTENSIONS = SUPPORTED_EXTENSIONS | {".py"}
 
 
 def extract_test_metadata(test_file: str, test_name: str) -> Dict[str, Any]:
@@ -416,6 +431,26 @@ def find_test_dirs(repo: str) -> List[str]:
     return sorted(dirs)
 
 
+def iter_test_files(repo: str):
+    """Yield test files using common naming conventions in supported languages."""
+    for root, dirs, files in os.walk(repo):
+        dirs[:] = [d for d in dirs if d not in {'.git', '__pycache__', '.venv', 'venv', 'node_modules'}]
+        directory = os.path.basename(root).lower()
+        is_test_directory = any(part in directory for part in ('test', 'testing', 'unittest'))
+        for filename in files:
+            extension = os.path.splitext(filename)[1].lower()
+            if extension not in TEST_EXTENSIONS:
+                continue
+            stem = os.path.splitext(filename)[0].lower()
+            is_test_name = (
+                stem.startswith('test_') or stem.startswith('test-') or
+                stem.startswith('test') or stem.endswith('_test') or
+                stem.endswith('-test') or stem.endswith('test')
+            )
+            if is_test_directory or is_test_name:
+                yield os.path.join(root, filename)
+
+
 def _json_safe(value):
     if isinstance(value, set):
         return sorted(value)
@@ -427,10 +462,11 @@ def _json_safe(value):
 
 
 def build_notification_message(repo: str, changes: Dict, impacted_tests: List[str]) -> str:
+    repository_path = os.path.abspath(os.path.expanduser(repo))
     payload = {
         "analysis_date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "repository": repo,
-        "repository_path": os.path.abspath(repo),
+        "repository_path": repository_path,
         "summary": {
             "added": len(changes.get("added", [])),
             "removed": len(changes.get("removed", [])),
@@ -449,17 +485,14 @@ def build_notification_message(repo: str, changes: Dict, impacted_tests: List[st
 def send_email_notification(recipient: str, subject: str, body: str) -> None:
     host = os.environ.get("API_TRACKER_SMTP_HOST", "smtp.gmail.com")
     port = int(os.environ.get("API_TRACKER_SMTP_PORT", "465"))
-    sender = os.environ.get("API_TRACKER_SMTP_USER") or input(
-        "Adresse email SMTP expéditrice: "
-    ).strip()
-    password = os.environ.get("API_TRACKER_SMTP_PASSWORD") or getpass.getpass(
-        "Mot de passe SMTP (saisi maintenant, non sauvegarde): "
-    )
+    sender = os.environ.get("API_TRACKER_SMTP_USER", "api.change.tracker@gmail.com").strip()
+    password = os.environ.get("API_TRACKER_SMTP_PASSWORD", "")
     if not sender or not password:
         raise ValueError("Adresse et mot de passe SMTP obligatoires")
 
     message = EmailMessage()
-    message["From"] = sender
+    display_name = os.environ.get("API_TRACKER_SMTP_FROM_NAME", "API Change Tracker")
+    message["From"] = f"{display_name} <{sender}>"
     message["To"] = recipient
     message["Subject"] = subject
     message.add_attachment(
@@ -470,7 +503,13 @@ def send_email_notification(recipient: str, subject: str, body: str) -> None:
     )
     with smtplib.SMTP_SSL(host, port) as smtp:
         smtp.login(sender, password)
-        smtp.send_message(message)
+        refused = smtp.send_message(
+            message,
+            from_addr=sender,
+            to_addrs=[recipient],
+        )
+        if refused:
+            raise smtplib.SMTPRecipientsRefused(refused)
 
 # Détection des changements
 
@@ -491,7 +530,7 @@ def detect_changes(repo: str, old_ref: str, new_ref: str, verbose: bool = False)
             ) if path in new_files else ''
             file_changes = compare_apis(
                 extract_functions(old_src, path),
-                extract_functions(new_src, path)
+                extract_functions(new_src, path)  
             )
             changes['added'].extend(file_changes['added'])
             changes['removed'].extend(file_changes['removed'])
@@ -621,7 +660,8 @@ def main():
     parser.add_argument('--json', action='store_true', help="Sortie JSON uniquement")
     args = parser.parse_args()
     try:
-        changes = detect_changes(args.path, args.old_ref, args.new_ref, args.verbose)
+        repository_path = os.path.abspath(os.path.expanduser(args.path))
+        changes = detect_changes(repository_path, args.old_ref, args.new_ref, args.verbose)
         changed_funcs = (
             [{"name": f["name"], "file": f.get("file", "")} for f in changes["modified"]]
             + [{"name": f["name"], "file": f.get("file", "")} for f in changes["added"]]
@@ -629,17 +669,14 @@ def main():
         )
         impacted = []
         if changed_funcs:
-            for d in find_test_dirs(args.path):
-                for root, _, files in os.walk(d):
-                    for f in files:
-                        if f.endswith('.py'):
-                            impacted.extend(find_impacted_tests(os.path.join(root, f), changed_funcs))
+            for test_file in iter_test_files(repository_path):
+                impacted.extend(find_impacted_tests(test_file, changed_funcs))
             impacted = sorted(set(impacted))
         if impacted:
             if args.email:
                 for test in impacted:
                     subject = f"[API Change] Test impacte: {test}"
-                    body = build_notification_message(args.path, changes, [test])
+                    body = build_notification_message(repository_path, changes, [test])
                     send_email_notification(args.email, subject, body)
             else:
                 notify_impacted_tests(args.path, changes, impacted)
