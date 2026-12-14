@@ -12,8 +12,8 @@ def divide(a: int, b: float, precision: int = 2) -> float:
     return round(a / b, precision)
 def square(a: float) -> float:
     return a ** 2   
-def power(a, b):
-    return a ** b
+def power(a, c):
+    return a ** c
 
 def subtract(a, b):
     return a - b
@@ -21,3 +21,6 @@ def divide_by_two(a):
     return a / 2
 def test_branch_function(x: float) -> float:
     return x * 10
+def complex_operation(a: int, b: int, c: int = 1) -> float:
+    result = (a + b) * c
+    return result / 2
