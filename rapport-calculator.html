@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>API Change Report</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--ink:#172033;--muted:#64748b;--line:#d8e0ea;--panel:#f7f9fc;--primary:#1769e0}
+body{font-family:'Segoe UI',system-ui,sans-serif;color:var(--ink);background:#eef2f7;padding:28px 18px}
+.container{max-width:1160px;margin:auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:30px;box-shadow:0 12px 35px rgba(23,32,51,.08)}
+h1{color:var(--primary);border-bottom:3px solid var(--primary);padding-bottom:14px;margin-bottom:22px}
+h2{color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:14px;font-size:1.2rem}
+.meta{background:var(--panel);padding:12px 16px;border:1px solid var(--line);border-radius:8px;margin-bottom:22px;font-size:14px;color:var(--muted)}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px}
+.card{padding:16px;border:1px solid var(--line);border-radius:10px;text-align:center;font-weight:700}
+.card span{display:block;font-size:1.6rem;margin-bottom:4px}
+.card-added{background:#e8f6ee;color:#146c43;border-left:5px solid #198754}
+.card-removed{background:#fbecef;color:#a23146;border-left:5px solid #c24156}
+.card-modified{background:#fff7df;color:#946c00;border-left:5px solid #d39e00}
+.card-breaking{background:#fde8ea;color:#9b1c1c;border-left:5px solid #dc2626}
+.card-total{background:#e8f2ff;color:#1456a0;border-left:5px solid #1769e0}
+.section{margin-bottom:26px}
+.item{padding:12px 14px;border:1px solid var(--line);border-radius:8px;margin:8px 0;font-family:Consolas,monospace;font-size:13px}
+.item-added{background:#f0faf4;border-left:4px solid #198754}
+.item-removed{background:#fdf2f4;border-left:4px solid #c24156}
+.item-modified{background:#fffaf0;border-left:4px solid #d39e00}
+.detail{font-family:'Segoe UI',sans-serif;font-size:13px;color:#334155;margin-top:4px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-family:'Segoe UI',sans-serif;font-size:11px;font-weight:700;margin-left:8px}
+.badge-breaking{background:#fee2e2;color:#991b1b}
+.badge-potential{background:#fef3c7;color:#92400e}
+.badge-safe{background:#dcfce7;color:#166534}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--panel);color:#334155}
+code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace}
+.footer{margin-top:32px;text-align:center;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>API Change Report</h1>
+<div class="meta"><strong>Dépôt :</strong> E:\summer-internship\project-example<br><strong>Références :</strong> HEAD → HEAD<br><strong>Date :</strong> 2026-12-14 14:00:20</div>
+<div class="summary">
+<div class="card card-breaking"><span>60</span>Breaking</div>
+<div class="card card-added"><span>34</span>Ajoutées</div>
+<div class="card card-removed"><span>40</span>Supprimées</div>
+<div class="card card-modified"><span>36</span>Modifiées</div>
+<div class="card card-total"><span>28</span>Tests impactés</div>
+</div>
+<div class="section"><h2>Classes modifiées</h2>
+<div class="item item-added">[ADDED] extractors/models.py :: ParamSymbol<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">[ADDED] extractors/models.py :: ClassSymbol<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">[ADDED] extractors/models.py :: FunctionSymbol<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">[ADDED] extractors/models.py :: ApiSurface<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-removed">[REMOVED] examples &#x27;/api_client.py :: APIClient<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">[REMOVED] examples &#x27;/data_processor.py :: DataAnalyzer<span class="badge badge-breaking">BREAKING</span></div>
+</div>
+<div class="section"><h2>Fonctions ajoutées</h2>
+<div class="item item-added">backend.py :: generate_markdown(request: AnalysisRequest) -&gt; Any<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">examples/api_client.py :: __init__(self, base_url: str) -&gt; Any<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">examples/string_utils.py :: reverse_string(text: str) -&gt; str<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">examples/string_utils.py :: count_vowels(text: str) -&gt; int<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">examples/string_utils.py :: capitalize_words(text: str) -&gt; str<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">extractors/__init__.py :: extract_surface(code: str, filename: str = &#x27;&lt;memory&gt;&#x27;) -&gt; ApiSurface<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">extractors/base.py :: extract_surface(self, code: str, filename: str = &#x27;&lt;memory&gt;&#x27;) -&gt; ApiSurface<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">extractors/cpp_extractor.py :: extract_surface(self, code: str, filename: str = &#x27;&lt;memory&gt;&#x27;) -&gt; ApiSurface<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">extractors/java_extractor.py :: extract_surface(self, code: str, filename: str = &#x27;&lt;memory&gt;&#x27;) -&gt; ApiSurface<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">extractors/python_extractor.py :: extract_surface(self, code: str, filename: str = &#x27;&lt;memory&gt;&#x27;) -&gt; ApiSurface<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">extractors/models.py :: to_dict(self) -&gt; Dict[str, Any]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">extractors/models.py :: to_dict(self) -&gt; Dict[str, Any]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">extractors/models.py :: to_legacy_dict(self) -&gt; Dict[str, Any]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">extractors/models.py :: to_dict(self) -&gt; Dict[str, Any]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tests/test_tracker_engine.py :: test_python_extractor_classes_defaults_and_visibility() -&gt; Any<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tests/test_tracker_engine.py :: test_java_extractor_formats_types_and_visibility() -&gt; Any<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tests/test_tracker_engine.py :: test_cpp_extractor_tracks_visibility_and_defaults() -&gt; Any<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tests/test_tracker_engine.py :: test_diff_classifies_breaking_potential_safe_and_filters_internal() -&gt; Any<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tests/test_tracker_engine.py :: test_impact_analysis_python_imports_java_and_cpp(tmp_path) -&gt; Any<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tests/test_tracker_engine.py :: test_owner_resolution_priority_codeowners_and_config(tmp_path) -&gt; Any<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tests/test_tracker_engine.py :: test_reports_escape_html_and_render_markdown_and_email(tmp_path) -&gt; Any<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/classify.py :: max_severity(severities: list[str]) -&gt; str<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/classify.py :: classify_finding(finding: Dict[str, Any]) -&gt; Dict[str, Any]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/diff.py :: detect_git_renames(repo: str, old_ref: str, new_ref: str) -&gt; Dict[str, str]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/diff.py :: compare_surfaces(old_surface: ApiSurface, new_surface: ApiSurface, include_internal: bool = False) -&gt; Dict[str, Any]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/diff.py :: compare_api_dicts(v1: List[Dict[str, Any]], v2: List[Dict[str, Any]], include_internal: bool = True) -&gt; Dict[str, Any]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/impact.py :: iter_test_files(repo: str) -&gt; List[str]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/impact.py :: analyze_impact(repo: str, changes: Dict[str, Any]) -&gt; List[Dict[str, Any]]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/owners.py :: load_tracker_config(repo: str, config_path: Optional[str] = None) -&gt; Dict[str, Any]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/owners.py :: resolve_owners(repo: str, impacts: List[Dict[str, Any]], config: Optional[Dict[str, Any]] = None, aliases_override: Optional[Dict[str, str]] = None) -&gt; List[Dict[str, Any]]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/reports.py :: build_json_report(repo: str, changes: Dict[str, Any], impacted_tests: List[Any], owners: Optional[List[Dict[str, Any]]] = None, old_ref: str = &#x27;&#x27;, new_ref: str = &#x27;&#x27;) -&gt; Dict[str, Any]<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/reports.py :: generate_html_report(changes: Dict[str, Any], impacted_tests: List[Any], output_path: str = &#x27;report.html&#x27;, repo: Optional[str] = None, old_ref: str = &#x27;&#x27;, new_ref: str = &#x27;&#x27;, owners: Optional[List[Dict[str, Any]]] = None) -&gt; str<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/reports.py :: generate_markdown_report(changes: Dict[str, Any], impacted_tests: List[Any], repo: str = &#x27;&#x27;, old_ref: str = &#x27;&#x27;, new_ref: str = &#x27;&#x27;) -&gt; str<span class="badge badge-safe">SAFE</span></div>
+<div class="item item-added">tracker/reports.py :: build_email_content(repo: str, changes: Dict[str, Any], impacts: List[Any]) -&gt; Tuple[str, str]<span class="badge badge-safe">SAFE</span></div>
+</div>
+<div class="section"><h2>Fonctions supprimées</h2>
+<div class="item item-removed">api_tracker.py :: error(msg: str) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">api_tracker.py :: warning(msg: str) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">api_tracker.py :: info(msg: str) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">api_tracker.py :: success(msg: str) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">backend.py :: compare_functions_deep(old_funcs: List[Dict], new_funcs: List[Dict]) -&gt; Dict<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/api_client.py :: __init__(self, base_url: str) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/api_client.py :: get(self, endpoint: str) -&gt; dict<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/api_client.py :: post(self, endpoint: str, data: dict) -&gt; dict<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/api_client.py :: get_history(self) -&gt; list<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/calculator.py :: add(a: int, b: int, c: int = 0) -&gt; int<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/calculator.py :: multiply(a, b, c = 1) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/calculator.py :: divide(a, b, precision = 2) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/calculator.py :: power(a, b) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/data_processor.py :: clean_data(data: list, remove_empty: bool = True) -&gt; list<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/data_processor.py :: normalize_data(data: list, id: str) -&gt; list<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/data_processor.py :: filter_by_threshold(data: list, threshold: float) -&gt; list<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/data_processor.py :: __init__(self, data: list) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/data_processor.py :: get_mean(self) -&gt; float<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/data_processor.py :: get_std(self) -&gt; float<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/data_processor.py :: multiply_by_two(data: list) -&gt; list<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/string_utils.py :: reverse_string(text: str) -&gt; str<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/string_utils.py :: count_vowels(text: str) -&gt; int<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/string_utils.py :: capitalize_words(text: str) -&gt; str<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/string_utils.py :: timer(func) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/string_utils.py :: slow_reverse(text: str) -&gt; str<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/string_utils.py :: async fetch_strings(urls: list) -&gt; list<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">examples &#x27;/string_utils.py :: to_uppercase(text: str) -&gt; str<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_extractor.py :: test_selects_python_extractor_and_extracts_async_function() -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_extractor.py :: test_extracts_java_methods_and_constructor() -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_extractor.py :: test_java_extracted_function_is_json_serializable() -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_extractor.py :: test_extracts_cpp_functions_and_methods() -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_extractor.py :: test_cpp_headers_are_supported() -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_extractor.py :: test_unknown_language_returns_no_extractor() -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_java_and_cpp.py :: test_java_function_addition_parameter_change_and_removal_are_detected() -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_java_and_cpp.py :: test_cpp_function_body_and_parameters_are_detected_as_modified() -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_java_and_cpp.py :: test_cpp_parameter_type_change_is_detected() -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_java_and_cpp.py :: test_cpp_function_addition_removal_and_modification_are_detected() -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_java_and_cpp.py :: test_find_impacted_tests_detects_removed_java_method_name_in_test_source(tmp_path) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_java_and_cpp.py :: test_find_impacted_tests_does_not_match_other_language_when_metadata_is_specific(tmp_path) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+<div class="item item-removed">tests/test_java_and_cpp.py :: test_find_impacted_tests_detects_removed_cpp_method_name_in_test_source(tmp_path) -&gt; Any<span class="badge badge-breaking">BREAKING</span></div>
+</div>
+<div class="section"><h2>Fonctions modifiées</h2>
+<div class="item item-modified"><strong>api_tracker.py :: compare_apis</strong><span class="badge badge-breaking">BREAKING</span><div class="detail">• Paramètres : (v1, v2) → (v1, v2, include_internal)</div><div class="detail">• Types : (List[Dict], List[Dict]) → (List[Dict[str, Any]], List[Dict[str, Any]], bool)</div><div class="detail">• Retour : Dict → Dict[str, Any]</div><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: git_cmd</strong><span class="badge badge-breaking">BREAKING</span><div class="detail">• Types : (str, Any) → (str, str)</div><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: is_git_repo</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: list_py_at_ref</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: read_from_git</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: list_py_local</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: read_local</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: find_impacted_tests</strong><span class="badge badge-breaking">BREAKING</span><div class="detail">• Types : (str, List[str]) → (str, List[Any])</div><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: find_test_dirs</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: iter_test_files</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: build_notification_message</strong><span class="badge badge-breaking">BREAKING</span><div class="detail">• Types : (str, Dict, List[str]) → (str, Dict[str, Any], List[Any])</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: send_email_notification</strong><span class="badge badge-safe">SAFE</span><div class="detail">• Paramètres : (recipient, subject, body) → (recipient, subject, body, text_body, html_body)</div><div class="detail">• Types : (str, str, str) → (str, str, str, Optional[str], Optional[str])</div><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: notify_impacted_tests</strong><span class="badge badge-breaking">BREAKING</span><div class="detail">• Paramètres : (repo_path, changes, impacted_tests) → (repo_path, changes, impacted_tests, owners, recipient_override)</div><div class="detail">• Types : (str, Dict, List[str]) → (str, Dict[str, Any], List[Any], Optional[List[Dict[str, Any]]], Optional[str])</div><div class="detail">• Retour : None → List[Dict[str, Any]]</div><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: detect_changes</strong><span class="badge badge-breaking">BREAKING</span><div class="detail">• Paramètres : (repo, old_ref, new_ref, verbose) → (repo, old_ref, new_ref, verbose, include_internal)</div><div class="detail">• Types : (str, str, str, bool) → (str, str, str, bool, bool)</div><div class="detail">• Retour : Dict → Dict[str, Any]</div><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: generate_html_report</strong><span class="badge badge-breaking">BREAKING</span><div class="detail">• Paramètres : (changes, impacted_tests, output_path) → (changes, impacted_tests, output_path, repo, old_ref, new_ref, owners)</div><div class="detail">• Types : (Dict, List[str], str) → (Dict[str, Any], List[Any], str, Optional[str], str, str, Optional[List[Dict[str, Any]]])</div><div class="detail">• Retour : Any → str</div><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>api_tracker.py :: main</strong><span class="badge badge-breaking">BREAKING</span><div class="detail">• Retour : Any → None</div><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>backend.py :: extract_all_functions</strong><span class="badge badge-breaking">BREAKING</span><div class="detail">• Retour : List[Dict] → List[Dict[str, Any]]</div></div>
+<div class="item item-modified"><strong>backend.py :: scan_source_files</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>backend.py :: list_branches</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>backend.py :: list_commits</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>backend.py :: check_git</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>backend.py :: analyze</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>backend.py :: save_snapshot</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>backend.py :: analyze_no_git</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>backend.py :: generate_report</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>backend.py :: select_folder</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>examples/data_processor.py :: normalize_data</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Valeurs par défaut : min_value: 0 → None, max_value: 1 → None</div></div>
+<div class="item item-modified"><strong>examples/data_processor.py :: filter_by_threshold</strong><span class="badge badge-breaking">BREAKING</span><div class="detail">• Paramètres : (data, threshold, i) → (data, threshold)</div><div class="detail">• Types : (list, float, int) → (list, float)</div></div>
+<div class="item item-modified"><strong>extractors/__init__.py :: get_extractor</strong><span class="badge badge-breaking">BREAKING</span><div class="detail">• Retour : BaseExtractor | None → Optional[BaseExtractor]</div><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>extractors/base.py :: BaseExtractor.extract</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>extractors/base.py :: BaseExtractor.supported_extensions</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>extractors/base.py :: BaseExtractor.language_name</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>extractors/cpp_extractor.py :: CppExtractor.extract</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>extractors/java_extractor.py :: JavaExtractor.extract</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>extractors/python_extractor.py :: PythonExtractor.extract</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+<div class="item item-modified"><strong>tests/test_notifications.py :: test_find_owner_for_test_uses_author_mapping</strong><span class="badge badge-potential">POTENTIAL</span><div class="detail">• Corps de la fonction modifié</div></div>
+</div>
+<div class="section"><h2>Tests impactés (28)</h2>
+<table><thead><tr><th>Fichier / Test</th><th>Ligne</th><th>API impactée</th><th>Sévérité</th><th>Raison</th><th>Responsable</th></tr></thead><tbody>
+<tr><td><code>tests/test_api_client.py :: test_api_client_get_history</code></td><td>26</td><td><code>APIClient.get_history</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawfawzi@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_calculator.py :: test_add</code></td><td>9</td><td><code>add</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_calculator.py :: test_multiply</code></td><td>15</td><td><code>multiply</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawfawzi@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_calculator.py :: test_divide</code></td><td>21</td><td><code>divide</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_calculator.py :: test_divide_by_zero</code></td><td>28</td><td><code>divide</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_calculator.py :: test_power</code></td><td>41</td><td><code>power</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_data_processor.py :: test_clean_data</code></td><td>17</td><td><code>clean_data</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_data_processor.py :: test_normalize_data</code></td><td>28</td><td><code>normalize_data</code></td><td><span class="badge badge-potential">POTENTIAL</span></td><td>Valeur par défaut modifiée : le comportement peut changer pour les appelants existants.; Valeur par défaut modifiée : le comportement peut changer pour les appelants existants.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_data_processor.py :: test_filter_by_threshold</code></td><td>39</td><td><code>filter_by_threshold</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Paramètre supprimé d&#x27;une signature publique.</td><td>kchawfawzi@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_data_processor.py :: test_data_analyzer_mean</code></td><td>51</td><td><code>DataAnalyzer.get_mean</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_data_processor.py :: test_data_analyzer_std</code></td><td>62</td><td><code>DataAnalyzer.get_std</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_extractors.py :: test_java_function_addition_parameter_change_and_removal_are_detected</code></td><td>99</td><td><code>compare_apis</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Paramètre optionnel ajouté en fin de signature.; Type d&#x27;un paramètre modifié.; Type d&#x27;un paramètre modifié.; Type de retour modifié.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_extractors.py :: test_cpp_function_body_and_parameters_are_detected_as_modified</code></td><td>121</td><td><code>compare_apis</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Paramètre optionnel ajouté en fin de signature.; Type d&#x27;un paramètre modifié.; Type d&#x27;un paramètre modifié.; Type de retour modifié.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_extractors.py :: test_cpp_parameter_type_change_is_detected</code></td><td>141</td><td><code>compare_apis</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Paramètre optionnel ajouté en fin de signature.; Type d&#x27;un paramètre modifié.; Type d&#x27;un paramètre modifié.; Type de retour modifié.</td><td>kchawfawzi@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_extractors.py :: test_body_only_change_omits_unchanged_signature_details</code></td><td>154</td><td><code>compare_apis</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Paramètre optionnel ajouté en fin de signature.; Type d&#x27;un paramètre modifié.; Type d&#x27;un paramètre modifié.; Type de retour modifié.</td><td>kchawayoub@gmail.com (git)</td></tr>
+<tr><td><code>tests/test_extractors.py :: test_cpp_function_addition_removal_and_modification_are_detected</code></td><td>188</td><td><code>compare_apis</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Paramètre optionnel ajouté en fin de signature.; Type d&#x27;un paramètre modifié.; Type d&#x27;un paramètre modifié.; Type de retour modifié.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_extractors.py :: test_find_impacted_tests_detects_removed_java_method_name_in_test_source</code></td><td>216</td><td><code>find_impacted_tests</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Type d&#x27;un paramètre modifié.</td><td>kchawayoub@gmail.com (git)</td></tr>
+<tr><td><code>tests/test_extractors.py :: test_find_impacted_tests_does_not_match_other_language_when_metadata_is_specific</code></td><td>237</td><td><code>find_impacted_tests</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Type d&#x27;un paramètre modifié.</td><td>kchawayoub@gmail.com (git)</td></tr>
+<tr><td><code>tests/test_extractors.py :: test_find_impacted_tests_detects_removed_cpp_method_name_in_test_source</code></td><td>264</td><td><code>find_impacted_tests</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Type d&#x27;un paramètre modifié.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_notifications.py :: test_build_notification_message_contains_analysis_details</code></td><td>22</td><td><code>build_notification_message</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Type d&#x27;un paramètre modifié.; Type d&#x27;un paramètre modifié.</td><td>kchawayoub@gmail.com (git)</td></tr>
+<tr><td><code>tests/test_notifications.py :: test_send_email_notification_uses_smtp</code></td><td>62</td><td><code>send_email_notification</code></td><td><span class="badge badge-safe">SAFE</span></td><td>Paramètre optionnel ajouté en fin de signature.; Paramètre optionnel ajouté en fin de signature.</td><td>kchawayoub@gmail.com (git)</td></tr>
+<tr><td><code>tests/test_string_utils.py :: test_reverse_string</code></td><td>17</td><td><code>reverse_string</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_string_utils.py :: test_count_vowels</code></td><td>28</td><td><code>count_vowels</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawfawzi@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_string_utils.py :: test_capitalize_words</code></td><td>39</td><td><code>capitalize_words</code></td><td><span class="badge badge-breaking">BREAKING</span></td><td>Fonction supprimée.</td><td>kchawayoub@gmail.com (pytest-metadata)</td></tr>
+<tr><td><code>tests/test_tracker_engine.py :: test_reports_escape_html_and_render_markdown_and_email</code></td><td>239</td><td><code>generate_html_report</code></td><td><span class="badge badge-safe">SAFE</span></td><td>Fonction ajoutée.</td><td>team-backend@company.com (default)</td></tr>
+<tr><td><code>tests/test_tracker_engine.py :: test_reports_escape_html_and_render_markdown_and_email</code></td><td>245</td><td><code>generate_markdown_report</code></td><td><span class="badge badge-safe">SAFE</span></td><td>Fonction ajoutée.</td><td>team-backend@company.com (default)</td></tr>
+<tr><td><code>tests/test_tracker_engine.py :: test_reports_escape_html_and_render_markdown_and_email</code></td><td>249</td><td><code>build_json_report</code></td><td><span class="badge badge-safe">SAFE</span></td><td>Fonction ajoutée.</td><td>team-backend@company.com (default)</td></tr>
+<tr><td><code>tests/test_tracker_engine.py :: test_reports_escape_html_and_render_markdown_and_email</code></td><td>253</td><td><code>build_email_content</code></td><td><span class="badge badge-safe">SAFE</span></td><td>Fonction ajoutée.</td><td>team-backend@company.com (default)</td></tr>
+</tbody></table></div>
+<div class="footer">Généré par <strong>API Change Tracker</strong></div></div></body></html>

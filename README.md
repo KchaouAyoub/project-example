@@ -7,13 +7,15 @@ API Change Tracker analyse les changements d'API entre deux versions d'un projet
 - Comparaison entre deux branches, tags ou commits Git.
 - Comparaison entre deux dossiers locaux.
 - Comparaison entre deux fichiers locaux précis.
-- Extraction des fonctions et méthodes Python, Java et C/C++.
-- Détection des changements de paramètres, types, type de retour, mode asynchrone et corps de fonction.
-- Détection des tests impactés avec filtrage par langage.
-- Notifications email regroupées par propriétaire de test.
-- Rapport HTML des changements.
-- Sortie JSON optionnelle pour les résultats et les erreurs.
-- Messages d'erreur codifiés et lisibles.
+- Extraction des fonctions, méthodes et classes Python, Java et C/C++ (noms qualifiés, visibilité, valeurs par défaut).
+- Classification par sévérité (`breaking`, `potentially_breaking`, `non_breaking`) et filtrage des symboles privés (`--include-internal`).
+- Détection des paramètres ajoutés/supprimés/réordonnés, types, valeurs par défaut, type de retour, mode asynchrone, décorateurs et corps de fonction.
+- Détection des tests impactés multi-langages (AST + imports Python, `@Test` Java, `TEST(...)` C++) avec ligne et justification.
+- Résolution des responsables (`CODEOWNERS` → `.api-tracker.json`/`.yml` → `@pytest.mark.metadata` → `git blame`/`git log`).
+- Notifications email opt-in (`--notify`) groupées par propriétaire (corps texte/HTML + pièce jointe JSON).
+- Rapports HTML (échappé), Markdown (`--format md`) et JSON complet (`--json`).
+- Option CI `--fail-on-breaking` (code de sortie `2` en cas de changement cassant) et workflow GitHub Actions d'exemple.
+- Voir [ARCHITECTURE.md](ARCHITECTURE.md) pour les détails d'architecture et le guide d'extension.
 
 ## Structure
 
@@ -134,10 +136,15 @@ Les deux références locales doivent être toutes les deux des fichiers ou tout
 ```text
 --old-ref REF       Ancienne branche, tag, commit, fichier ou dossier
 --new-ref REF       Nouvelle branche, tag, commit, fichier ou dossier
---output, -o FILE   Génère un rapport HTML
---email EMAIL       Envoie les notifications à une adresse unique
+--output, -o FILE   Génère un rapport (html, md ou json)
+--format FMT        Format du rapport : html, md ou json
+--include-internal  Inclut les symboles internes/privés dans l'analyse
+--notify            Envoie réellement les notifications SMTP aux responsables
+--email EMAIL       Envoie les notifications à une adresse unique (avec --notify)
+--fail-on-breaking  Retourne le code 2 si des changements breaking sont détectés (CI)
+--config FILE       Chemin vers un fichier .api-tracker.json ou .api-tracker.yml
 --verbose, -v       Affiche les informations détaillées pendant l'analyse
---json              Affiche le résultat ou l'erreur au format JSON
+--json              Affiche le rapport JSON complet sur stdout
 --help              Affiche l'aide
 ```
 

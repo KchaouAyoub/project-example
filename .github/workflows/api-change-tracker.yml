@@ -1,0 +1,56 @@
+name: API Change Tracker
+
+on:
+  pull_request:
+    branches: [ main, master ]
+  push:
+    branches: [ main, master ]
+
+jobs:
+  api-change-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install optional parsers
+        run: python -m pip install pytest javalang pyyaml
+
+      - name: Run unit tests
+        run: python -m pytest tests -v
+
+      - name: Detect API changes and generate reports
+        if: github.event_name == 'pull_request'
+        run: |
+          python api_tracker.py . \
+            --old-ref "origin/${{ github.base_ref }}" \
+            --new-ref HEAD \
+            --format md \
+            --output api-change-report.md \
+            --fail-on-breaking
+        continue-on-error: true
+
+      - name: Generate HTML report artifact
+        if: github.event_name == 'pull_request'
+        run: |
+          python api_tracker.py . \
+            --old-ref "origin/${{ github.base_ref }}" \
+            --new-ref HEAD \
+            --format html \
+            --output api-change-report.html
+
+      - name: Upload API Change reports
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-change-reports
+          path: |
+            api-change-report.md
+            api-change-report.html

@@ -6,11 +6,19 @@ import asyncio
 import time
 
 
+def reverse_string(text: str) -> str:
+    """Inverse une chaîne de caractères."""
+    return text[::-1]
 
 
+def count_vowels(text: str) -> int:
+    """Compte le nombre de voyelles dans une chaîne."""
+    return sum(1 for ch in text.lower() if ch in "aeiou")
 
 
-
+def capitalize_words(text: str) -> str:
+    """Met en majuscule la première lettre de chaque mot."""
+    return text.title()
 
 
 def timer(func):

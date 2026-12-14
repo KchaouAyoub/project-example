@@ -8,7 +8,10 @@ import requests
 class APIClient:
     """Client pour une API REST"""
 
-   
+    def __init__(self, base_url: str):
+        self.base_url = base_url
+        self.session = requests.Session()
+        self.history = []
 
     def get(self, endpoint: str) -> dict:
         """Requête GET"""

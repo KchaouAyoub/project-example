@@ -1,17 +1,36 @@
-import os
-import sys
-import ast
-import re
-import json
 import argparse
-import subprocess
+import ast
+import json
+import os
+import re
 import smtplib
-from email.message import EmailMessage
-from typing import List, Dict, Any, Set
+import subprocess
+import sys
 from datetime import datetime
-from extractors import SUPPORTED_EXTENSIONS, extract_functions as extract_source_functions
+from email.message import EmailMessage
+from typing import Any, Dict, List, Optional
 
-# Gestion des erreurs 
+from extractors import (
+    SUPPORTED_EXTENSIONS,
+    extract_functions as extract_source_functions,
+    extract_surface,
+)
+from tracker import (
+    analyze_impact,
+    build_json_report,
+    compare_api_dicts,
+    compare_surfaces,
+    detect_git_renames,
+    generate_html_report as _render_html_report,
+    generate_markdown_report,
+    load_tracker_config,
+    resolve_owners,
+)
+from tracker.impact import TEST_EXTENSIONS, iter_test_files as _iter_test_files
+from tracker.owners import DEFAULT_OWNER_ALIASES
+from tracker.reports import _compute_summary, build_email_content
+
+# Gestion des erreurs
 
 ERROR_CODES = {
     "invalid_repo": "INVALID_GIT_REPO",
@@ -45,161 +64,91 @@ def error_payload(exception: Exception) -> Dict[str, Any]:
         "details": {"type": type(exception).__name__},
     }
 
-def error(msg: str):
-    try:
-        print(f"\033[91m[ERREUR] {msg}\033[0m")
-    except:
-        print(f"[ERREUR] {msg}")
 
-def warning(msg: str):
-    try:
-        print(f"\033[93m[AVERTISSEMENT] {msg}\033[0m")
-    except:
-        print(f"[AVERTISSEMENT] {msg}")
-
-def info(msg: str):
-    try:
-        print(f"\033[94m[INFO] {msg}\033[0m")
-    except:
-        print(f"[INFO] {msg}")
-
-def success(msg: str):
-    try:
-        print(f"\033[92m[SUCCES] {msg}\033[0m")
-    except:
-        print(f"[SUCCES] {msg}")
-
-# Extraction des fonctions
+# Extraction & comparaison (API publique rétrocompatible)
 
 FUNC_TYPES = (ast.FunctionDef, ast.AsyncFunctionDef)
+
 
 def extract_functions(code: str, filename: str = "<memory>") -> List[Dict[str, Any]]:
     return extract_source_functions(code, filename)
 
-def compare_apis(v1: List[Dict], v2: List[Dict]) -> Dict:
-    changes = {'added': [], 'removed': [], 'modified': []}
-    d1 = {f['name']: f for f in v1}
-    d2 = {f['name']: f for f in v2}
-    for name, func in d2.items():
-        if name not in d1:
-            changes['added'].append(func)
-    for name, func in d1.items():
-        if name not in d2:
-            changes['removed'].append(func)
-    for name, func2 in d2.items():
-        if name in d1:
-            func1 = d1[name]
-            old_params = func1.get('params', [])
-            new_params = func2.get('params', [])
-            old_param_types = func1.get('param_types', [])
-            new_param_types = func2.get('param_types', [])
-            old_return = func1.get('return_type', 'Any')
-            new_return = func2.get('return_type', 'Any')
-            old_async = func1.get('is_async', False)
-            new_async = func2.get('is_async', False)
-            body_changed = (
-                func1.get('body_hash') is not None and
-                func2.get('body_hash') is not None and
-                func1.get('body_hash') != func2.get('body_hash')
-            )
-            if (
-                old_params != new_params or
-                old_param_types != new_param_types or
-                old_return != new_return or
-                old_async != new_async or
-                body_changed
-            ):
-                changes['modified'].append({
-                    'name': name,
-                    'file': func2.get('file', ''),
-                    'params_added': [p for p in new_params if p not in old_params],
-                    'params_removed': [p for p in old_params if p not in new_params],
-                    'param_types_changed': old_param_types != new_param_types,
-                    'body_changed': body_changed,
-                })
-                modified = changes['modified'][-1]
-                if old_params != new_params:
-                    modified.update({'old_params': old_params, 'new_params': new_params})
-                if old_param_types != new_param_types:
-                    modified.update({'old_param_types': old_param_types, 'new_param_types': new_param_types})
-                if old_return != new_return:
-                    modified.update({'old_return': old_return, 'new_return': new_return})
-                if old_async != new_async:
-                    modified.update({'old_async': old_async, 'new_async': new_async})
-                if func1.get('signature', name) != func2.get('signature', name):
-                    modified.update({
-                        'old_signature': func1.get('signature', name),
-                        'new_signature': func2.get('signature', name),
-                    })
-    return changes
 
-# Git
+def compare_apis(
+    v1: List[Dict[str, Any]],
+    v2: List[Dict[str, Any]],
+    include_internal: bool = True,
+) -> Dict[str, Any]:
+    """Compare deux listes de dicts de fonctions (wrapper rétrocompatible)."""
+    return compare_api_dicts(v1, v2, include_internal=include_internal)
 
-def git_cmd(repo: str, *args) -> str:
-    try:
-        r = subprocess.run(
-            ['git', *args],
-            cwd=repo,
-            text=True,
-            encoding='utf-8',
-            errors='replace',
-            capture_output=True
-        )
-        if r.returncode != 0:
-            raise RuntimeError(r.stderr.strip() or f"Git failed: {' '.join(args)}")
-        return r.stdout.strip()
-    except Exception as e:
-        raise RuntimeError(str(e))
+
+# Git & lecture locale
+
+def git_cmd(repo: str, *args: str) -> str:
+    r = subprocess.run(
+        ["git", *args],
+        cwd=repo,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+    )
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or f"Git failed: {' '.join(args)}")
+    return r.stdout.strip()
+
 
 def is_git_repo(repo: str) -> bool:
     try:
-        git_cmd(repo, 'rev-parse', '--is-inside-work-tree')
+        git_cmd(repo, "rev-parse", "--is-inside-work-tree")
         return True
-    except:
+    except Exception:
         return False
+
 
 def list_py_at_ref(repo: str, ref: str) -> List[str]:
     try:
-        out = git_cmd(repo, 'ls-tree', '-r', '--name-only', ref)
-        return sorted([
-            f for f in out.splitlines()
-            if os.path.splitext(f)[1].lower() in SUPPORTED_EXTENSIONS
-        ])
-    except:
+        out = git_cmd(repo, "ls-tree", "-r", "--name-only", ref)
+        return sorted(
+            f for f in out.splitlines() if os.path.splitext(f)[1].lower() in SUPPORTED_EXTENSIONS
+        )
+    except Exception:
         return []
+
 
 def read_from_git(repo: str, path: str, ref: str) -> str:
     try:
-        return git_cmd(repo, 'show', f'{ref}:{path}')
-    except:
-        return ''
+        return git_cmd(repo, "show", f"{ref}:{path}")
+    except Exception:
+        return ""
+
 
 def list_py_local(repo: str) -> List[str]:
-    files = []
+    files: List[str] = []
     for root, dirs, names in os.walk(repo):
-        if '.git' in root or '__pycache__' in root:
-            continue
+        dirs[:] = [
+            d for d in dirs if d not in {".git", "__pycache__", ".venv", "venv", "node_modules"}
+        ]
         for n in names:
             if os.path.splitext(n)[1].lower() in SUPPORTED_EXTENSIONS:
-                rel = os.path.relpath(os.path.join(root, n), repo).replace('\\', '/')
+                rel = os.path.relpath(os.path.join(root, n), repo).replace("\\", "/")
                 files.append(rel)
     return sorted(files)
+
 
 def read_local(repo: str, path: str) -> str:
     full = os.path.join(repo, path)
     if not os.path.exists(full):
-        return ''
-    with open(full, 'r', encoding='utf-8') as f:
+        return ""
+    with open(full, "r", encoding="utf-8", errors="replace") as f:
         return f.read()
 
 
 def local_reference_files(path: str) -> Dict[str, str]:
     if os.path.isfile(path):
         return {os.path.basename(path): path}
-    return {
-        relative: os.path.join(path, relative)
-        for relative in list_py_local(path)
-    }
+    return {relative: os.path.join(path, relative) for relative in list_py_local(path)}
 
 
 def resolve_local_references(old_ref: str, new_ref: str):
@@ -224,12 +173,14 @@ def resolve_local_references(old_ref: str, new_ref: str):
         )
     return old_path, new_path
 
-# Tests impactés
 
-def _language_from_path(file_path: str) -> str | None:
+# Tests impactés (API rétrocompatible)
+
+def _language_from_path(file_path: str) -> Optional[str]:
     ext = os.path.splitext(file_path or "")[1].lower()
     mapping = {
         ".py": "PYTHON",
+        ".pyw": "PYTHON",
         ".java": "JAVA",
         ".c": "CPP",
         ".cc": "CPP",
@@ -242,7 +193,7 @@ def _language_from_path(file_path: str) -> str | None:
     return mapping.get(ext)
 
 
-def _normalize_test_domain(value: str | None) -> str | None:
+def _normalize_test_domain(value: Optional[str]) -> Optional[str]:
     if not value:
         return None
     domain = value.strip().upper()
@@ -255,7 +206,7 @@ def _normalize_test_domain(value: str | None) -> str | None:
     return None
 
 
-def _infer_test_domain(segment: str) -> str | None:
+def _infer_test_domain(segment: str) -> Optional[str]:
     if re.search(r"\b(public|private|protected)\s+(?:static\s+)?[\w<>]+\s+\w+\s*\(", segment):
         return "JAVA"
     if re.search(r"(?:#include\s*[<\"]|\b(?:int|float|double|void)\s+\w+\s*\([^)]*\)\s*\{)", segment):
@@ -263,23 +214,24 @@ def _infer_test_domain(segment: str) -> str | None:
     return "PYTHON"
 
 
-def find_impacted_tests(test_path: str, changed_funcs: List[str]) -> List[str]:
+def find_impacted_tests(test_path: str, changed_funcs: List[Any]) -> List[str]:
+    """API rétrocompatible retournant les noms de tests impactés dans un fichier."""
     impacted = set()
     try:
-        with open(test_path, 'r', encoding='utf-8') as f:
+        with open(test_path, "r", encoding="utf-8", errors="replace") as f:
             content = f.read()
-        is_python = os.path.splitext(test_path)[1].lower() == '.py'
+        is_python = os.path.splitext(test_path)[1].lower() == ".py"
         tree = ast.parse(content) if is_python else None
-        symbol_languages: List[tuple[str, str | None]] = []
+        symbol_languages: List[tuple[str, Optional[str]]] = []
         for item in changed_funcs:
             if isinstance(item, dict):
-                symbol = str(item.get('name', ''))
-                change_lang = _normalize_test_domain(_language_from_path(str(item.get('file', ''))))
+                symbol = str(item.get("name", ""))
+                change_lang = _normalize_test_domain(_language_from_path(str(item.get("file", ""))))
             else:
                 symbol = str(item)
                 change_lang = None
             if symbol:
-                symbol_languages.append((symbol.split('.')[-1], change_lang))
+                symbol_languages.append((symbol.split(".")[-1].split("::")[-1], change_lang))
 
         if not symbol_languages:
             return []
@@ -289,28 +241,28 @@ def find_impacted_tests(test_path: str, changed_funcs: List[str]) -> List[str]:
             for symbol, change_lang in symbol_languages:
                 if change_lang and inferred_domain and change_lang != inferred_domain:
                     continue
-                if re.search(rf'(?<![A-Za-z0-9_]){re.escape(symbol)}(?![A-Za-z0-9_])', content):
+                if re.search(rf"(?<![A-Za-z0-9_]){re.escape(symbol)}(?![A-Za-z0-9_])", content):
                     return [os.path.splitext(os.path.basename(test_path))[0]]
             return []
 
         def test_matches(node: ast.AST) -> bool:
-            name = getattr(node, 'name', '')
-            if not name.startswith('test'):
+            name = getattr(node, "name", "")
+            if not name.startswith("test"):
                 return False
             metadata = extract_test_metadata(test_path, name)
-            test_domain = _normalize_test_domain(metadata.get('domain'))
-            segment = ast.get_source_segment(content, node) or ''
+            test_domain = _normalize_test_domain(metadata.get("domain"))
+            segment = ast.get_source_segment(content, node) or ""
             inferred_domain = _infer_test_domain(segment)
             python_calls = {
                 child.func.id
                 for child in ast.walk(node)
                 if isinstance(child, ast.Call) and isinstance(child.func, ast.Name)
             }
-            python_calls.update({
+            python_calls.update(
                 child.func.attr
                 for child in ast.walk(node)
                 if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute)
-            })
+            )
             for symbol, change_lang in symbol_languages:
                 effective_domain = test_domain or inferred_domain
                 if change_lang and effective_domain and change_lang != effective_domain:
@@ -318,31 +270,23 @@ def find_impacted_tests(test_path: str, changed_funcs: List[str]) -> List[str]:
                 if change_lang == "PYTHON":
                     if symbol in python_calls:
                         return True
-                elif re.search(rf'(?<![A-Za-z0-9_]){re.escape(symbol)}(?![A-Za-z0-9_])', segment):
+                elif re.search(rf"(?<![A-Za-z0-9_]){re.escape(symbol)}(?![A-Za-z0-9_])", segment):
                     return True
             return False
 
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and test_matches(node):
                 impacted.add(node.name)
-
     except Exception:
         pass
     return sorted(impacted)
 
 
-TEST_OWNER_EMAILS = {
-    "ayoubkchaw": "kchawayoub@gmail.com",
-    "fawzikchaw": "kchawfawzi@gmail.com",
-    "emnakamoun": "kamounemna94@gmail.com",
-    "unknown": "team-backend@company.com",
-}
-
-TEST_EXTENSIONS = SUPPORTED_EXTENSIONS | {".py"}
+TEST_OWNER_EMAILS = dict(DEFAULT_OWNER_ALIASES)
 
 
 def extract_test_metadata(test_file: str, test_name: str) -> Dict[str, Any]:
-    """Extract pytest.mark.metadata values without importing the test module."""
+    """Extrait les valeurs @pytest.mark.metadata sans importer le module de test."""
     default = {
         "author": "unknown",
         "domain": "unknown",
@@ -380,8 +324,28 @@ def extract_test_metadata(test_file: str, test_name: str) -> Dict[str, Any]:
     return default
 
 
+def find_test_dirs(repo: str) -> List[str]:
+    dirs = set()
+    patterns = ("tests", "test", "testing", "unittest")
+    for root, _, files in os.walk(repo):
+        if ".git" in root:
+            continue
+        base = os.path.basename(root).lower()
+        if any(p in base for p in patterns):
+            dirs.add(root)
+        for f in files:
+            if f.startswith("test_") and f.endswith(".py"):
+                dirs.add(root)
+                break
+    return sorted(dirs)
+
+
+def iter_test_files(repo: str):
+    return _iter_test_files(repo)
+
+
 def find_owner_for_test(repo_path: str, test_name: str) -> str:
-    """Find the mapped email of a test author."""
+    """Trouve l'e-mail mappé d'un auteur de test."""
     for test_dir in find_test_dirs(repo_path):
         for root, _, files in os.walk(test_dir):
             for filename in files:
@@ -396,62 +360,7 @@ def find_owner_for_test(repo_path: str, test_name: str) -> str:
     return TEST_OWNER_EMAILS["unknown"]
 
 
-def notify_impacted_tests(
-    repo_path: str, changes: Dict, impacted_tests: List[str]
-) -> None:
-    """Send one grouped email per owner of the impacted tests."""
-    if not impacted_tests:
-        print("Aucun test impacte a notifier")
-        return
-
-    owner_tests: Dict[str, List[str]] = {}
-    for test in impacted_tests:
-        owner = find_owner_for_test(repo_path, test)
-        owner_tests.setdefault(owner, []).append(test)
-
-    for owner, tests in owner_tests.items():
-        subject = f"[API Change] {len(tests)} test(s) impacte(s)"
-        message = build_notification_message(repo_path, changes, tests)
-        send_email_notification(owner, subject, message)
-        print(f"Email envoye a {owner} pour {len(tests)} test(s)")
-
-def find_test_dirs(repo: str) -> List[str]:
-    dirs = set()
-    patterns = ['tests', 'test', 'testing', 'unittest']
-    for root, _, files in os.walk(repo):
-        if '.git' in root:
-            continue
-        base = os.path.basename(root).lower()
-        if any(p in base for p in patterns):
-            dirs.add(root)
-        for f in files:
-            if f.startswith('test_') and f.endswith('.py'):
-                dirs.add(root)
-                break
-    return sorted(dirs)
-
-
-def iter_test_files(repo: str):
-    """Yield test files using common naming conventions in supported languages."""
-    for root, dirs, files in os.walk(repo):
-        dirs[:] = [d for d in dirs if d not in {'.git', '__pycache__', '.venv', 'venv', 'node_modules'}]
-        directory = os.path.basename(root).lower()
-        is_test_directory = any(part in directory for part in ('test', 'testing', 'unittest'))
-        for filename in files:
-            extension = os.path.splitext(filename)[1].lower()
-            if extension not in TEST_EXTENSIONS:
-                continue
-            stem = os.path.splitext(filename)[0].lower()
-            is_test_name = (
-                stem.startswith('test_') or stem.startswith('test-') or
-                stem.startswith('test') or stem.endswith('_test') or
-                stem.endswith('-test') or stem.endswith('test')
-            )
-            if is_test_directory or is_test_name:
-                yield os.path.join(root, filename)
-
-
-def _json_safe(value):
+def _json_safe(value: Any) -> Any:
     if isinstance(value, set):
         return sorted(value)
     if isinstance(value, list):
@@ -461,7 +370,11 @@ def _json_safe(value):
     return value
 
 
-def build_notification_message(repo: str, changes: Dict, impacted_tests: List[str]) -> str:
+def build_notification_message(
+    repo: str,
+    changes: Dict[str, Any],
+    impacted_tests: List[Any],
+) -> str:
     repository_path = os.path.abspath(os.path.expanduser(repo))
     payload = {
         "analysis_date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -482,19 +395,29 @@ def build_notification_message(repo: str, changes: Dict, impacted_tests: List[st
     return json.dumps(_json_safe(payload), ensure_ascii=False, indent=2)
 
 
-def send_email_notification(recipient: str, subject: str, body: str) -> None:
+def send_email_notification(
+    recipient: str,
+    subject: str,
+    body: str,
+    text_body: Optional[str] = None,
+    html_body: Optional[str] = None,
+) -> None:
     host = os.environ.get("API_TRACKER_SMTP_HOST", "smtp.gmail.com")
     port = int(os.environ.get("API_TRACKER_SMTP_PORT", "465"))
     sender = os.environ.get("API_TRACKER_SMTP_USER", "api.change.tracker@gmail.com").strip()
     password = os.environ.get("API_TRACKER_SMTP_PASSWORD", "")
     if not sender or not password:
-        raise ValueError("Adresse et mot de passe SMTP obligatoires")
+        raise ValueError("Adresse et mot de passe SMTP obligatoires (API_TRACKER_SMTP_USER / API_TRACKER_SMTP_PASSWORD)")
 
     message = EmailMessage()
     display_name = os.environ.get("API_TRACKER_SMTP_FROM_NAME", "API Change Tracker")
     message["From"] = f"{display_name} <{sender}>"
     message["To"] = recipient
     message["Subject"] = subject
+    if text_body:
+        message.set_content(text_body)
+        if html_body:
+            message.add_alternative(html_body, subtype="html")
     message.add_attachment(
         body.encode("utf-8"),
         maintype="application",
@@ -503,18 +426,76 @@ def send_email_notification(recipient: str, subject: str, body: str) -> None:
     )
     with smtplib.SMTP_SSL(host, port) as smtp:
         smtp.login(sender, password)
-        refused = smtp.send_message(
-            message,
-            from_addr=sender,
-            to_addrs=[recipient],
-        )
+        refused = smtp.send_message(message)
         if refused:
             raise smtplib.SMTPRecipientsRefused(refused)
 
-# Détection des changements
 
-def detect_changes(repo: str, old_ref: str, new_ref: str, verbose: bool = False) -> Dict:
-    changes = {'added': [], 'removed': [], 'modified': []}
+def notify_impacted_tests(
+    repo_path: str,
+    changes: Dict[str, Any],
+    impacted_tests: List[Any],
+    owners: Optional[List[Dict[str, Any]]] = None,
+    recipient_override: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Envoie un e-mail groupé par responsable avec résumé lisible + pièce jointe JSON."""
+    if not impacted_tests:
+        print("Aucun test impacté à notifier.")
+        return []
+
+    if recipient_override:
+        groups = [{"email": recipient_override, "impacts": impacted_tests}]
+    elif owners:
+        groups = owners
+    else:
+        owner_map: Dict[str, List[Any]] = {}
+        for test in impacted_tests:
+            name = test.get("test_name", "") if isinstance(test, dict) else str(test)
+            owner = find_owner_for_test(repo_path, name)
+            owner_map.setdefault(owner, []).append(test)
+        groups = [{"email": k, "impacts": v} for k, v in owner_map.items()]
+
+    sent_log: List[Dict[str, Any]] = []
+    for group in groups:
+        recipient = group["email"]
+        items = group.get("impacts") or []
+        if not items:
+            continue
+        subject = f"[API Change] {len(items)} test(s) impacté(s)"
+        json_body = build_notification_message(repo_path, changes, items)
+        text_body, html_body = build_email_content(repo_path, changes, items)
+        send_email_notification(recipient, subject, json_body, text_body=text_body, html_body=html_body)
+        sent_log.append({"email": recipient, "test_count": len(items), "status": "sent"})
+        print(f"E-mail envoyé à {recipient} pour {len(items)} test(s).")
+    return sent_log
+
+
+# Détection des changements (orchestration extraction + diff)
+
+def _merge_changes(target: Dict[str, Any], file_changes: Dict[str, Any]) -> None:
+    target["added"].extend(file_changes.get("added", []))
+    target["removed"].extend(file_changes.get("removed", []))
+    target["modified"].extend(file_changes.get("modified", []))
+    target["findings"].extend(file_changes.get("findings", []))
+    for kind in ("added", "removed", "modified"):
+        target["classes"][kind].extend(file_changes.get("classes", {}).get(kind, []))
+
+
+def detect_changes(
+    repo: str,
+    old_ref: str,
+    new_ref: str,
+    verbose: bool = False,
+    include_internal: bool = False,
+) -> Dict[str, Any]:
+    changes: Dict[str, Any] = {
+        "added": [],
+        "removed": [],
+        "modified": [],
+        "classes": {"added": [], "removed": [], "modified": []},
+        "findings": [],
+        "renames": {},
+    }
 
     local_refs = resolve_local_references(old_ref, new_ref)
     if local_refs:
@@ -522,19 +503,20 @@ def detect_changes(repo: str, old_ref: str, new_ref: str, verbose: bool = False)
         old_files = local_reference_files(old_path)
         new_files = local_reference_files(new_path)
         for path in sorted(old_files.keys() | new_files.keys()):
-            old_src = read_local(
-                os.path.dirname(old_files[path]), os.path.basename(old_files[path])
-            ) if path in old_files else ''
-            new_src = read_local(
-                os.path.dirname(new_files[path]), os.path.basename(new_files[path])
-            ) if path in new_files else ''
-            file_changes = compare_apis(
-                extract_functions(old_src, path),
-                extract_functions(new_src, path)  
+            old_src = (
+                read_local(os.path.dirname(old_files[path]), os.path.basename(old_files[path]))
+                if path in old_files
+                else ""
             )
-            changes['added'].extend(file_changes['added'])
-            changes['removed'].extend(file_changes['removed'])
-            changes['modified'].extend(file_changes['modified'])
+            new_src = (
+                read_local(os.path.dirname(new_files[path]), os.path.basename(new_files[path]))
+                if path in new_files
+                else ""
+            )
+            old_surface = extract_surface(old_src, path)
+            new_surface = extract_surface(new_src, path)
+            file_changes = compare_surfaces(old_surface, new_surface, include_internal=include_internal)
+            _merge_changes(changes, file_changes)
         return changes
 
     if not is_git_repo(repo):
@@ -545,7 +527,7 @@ def detect_changes(repo: str, old_ref: str, new_ref: str, verbose: bool = False)
         )
     for ref in (old_ref, new_ref):
         try:
-            git_cmd(repo, 'rev-parse', '--verify', ref)
+            git_cmd(repo, "rev-parse", "--verify", ref)
         except RuntimeError as exc:
             raise TrackerError(
                 ERROR_CODES["invalid_ref"],
@@ -554,163 +536,207 @@ def detect_changes(repo: str, old_ref: str, new_ref: str, verbose: bool = False)
                 repository=repo,
                 reason=str(exc),
             ) from exc
+
+    renames = detect_git_renames(repo, old_ref, new_ref)
+    changes["renames"] = renames
+
     if old_ref == new_ref:
         old_files = set(list_py_at_ref(repo, old_ref))
         new_files = set(list_py_local(repo))
     else:
         old_files = set(list_py_at_ref(repo, old_ref))
         new_files = set(list_py_at_ref(repo, new_ref))
-    all_files = sorted(old_files | new_files)
-    for path in all_files:
-        old_src = read_from_git(repo, path, old_ref) if path in old_files else ''
-        new_src = read_local(repo, path) if path in new_files and old_ref == new_ref else ''
-        if old_ref != new_ref and path in new_files:
-            new_src = read_from_git(repo, path, new_ref)
-        old_funcs = extract_functions(old_src, path)
-        new_funcs = extract_functions(new_src, path)
-        file_changes = compare_apis(old_funcs, new_funcs)
-        changes['added'].extend(file_changes['added'])
-        changes['removed'].extend(file_changes['removed'])
-        changes['modified'].extend(file_changes['modified'])
+
+    # Construire les paires (old_file, new_file) en tenant compte des renommages Git
+    paired_new = set()
+    pairs: List[tuple[Optional[str], Optional[str], str]] = []
+    for old_f in sorted(old_files):
+        new_f = renames.get(old_f)
+        if new_f and new_f in new_files:
+            paired_new.add(new_f)
+            pairs.append((old_f, new_f, new_f))
+        elif old_f in new_files:
+            paired_new.add(old_f)
+            pairs.append((old_f, old_f, old_f))
+        else:
+            pairs.append((old_f, None, old_f))
+    for new_f in sorted(new_files - paired_new):
+        pairs.append((None, new_f, new_f))
+
+    for old_f, new_f, display_path in pairs:
+        old_src = read_from_git(repo, old_f, old_ref) if old_f else ""
+        if new_f:
+            new_src = read_local(repo, new_f) if old_ref == new_ref else read_from_git(repo, new_f, new_ref)
+        else:
+            new_src = ""
+        old_surface = extract_surface(old_src, old_f or display_path)
+        new_surface = extract_surface(new_src, new_f or display_path)
+        file_changes = compare_surfaces(old_surface, new_surface, include_internal=include_internal)
+        _merge_changes(changes, file_changes)
+
     return changes
 
-# Rapport HTML
 
-def generate_html_report(changes: Dict, impacted_tests: List[str], output_path: str = "report.html"):
-    html = f"""
-<!DOCTYPE html>
-<html>
-<head><meta charset="UTF-8"><title>API Change Report</title>
-<style>
-*{{margin:0;padding:0;box-sizing:border-box}}
-:root{{--ink:#172033;--muted:#64748b;--line:#d8e0ea;--panel:#f7f9fc;--primary:#1769e0}}
-body{{font-family:'Trebuchet MS','Segoe UI',sans-serif;color:var(--ink);background:linear-gradient(135deg,#edf3fb 0%,#f8fafc 52%,#eef2f7 100%);padding:32px 20px;min-height:100vh}}
-.container{{max-width:1120px;margin:auto;background:#fff;border:1px solid var(--line);border-radius:18px;padding:34px;box-shadow:0 18px 45px rgba(23,32,51,.1)}}
-h1{{color:var(--primary);border-bottom:3px solid var(--primary);padding-bottom:18px;margin-bottom:30px;font-size:clamp(1.8rem,4vw,2.7rem);letter-spacing:-.03em}}
-.meta{{background:var(--panel);padding:15px;border:1px solid var(--line);border-radius:8px;margin-bottom:30px;font-size:14px;color:var(--muted)}}
-.summary{{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:40px}}
-.card{{padding:20px;border:1px solid var(--line);border-radius:10px;text-align:center;font-weight:bold;font-size:1.2rem}}
-.card-added{{background:#e8f6ee;color:#146c43;border-left:5px solid #198754}}
-.card-removed{{background:#fbecef;color:#a23146;border-left:5px solid #c24156}}
-.card-modified{{background:#fff7df;color:#946c00;border-left:5px solid #d39e00}}
-.card-total{{background:#e8f2ff;color:#1456a0;border-left:5px solid #1769e0}}
-.section{{margin-bottom:30px}}
-.section h2{{color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:15px}}
-.function-item{{padding:12px 15px;border:1px solid var(--line);border-radius:8px;margin:6px 0;font-family:monospace;font-size:14px}}
-.function-added{{background:#e8f6ee;border-left:4px solid #198754}}
-.function-removed{{background:#fbecef;border-left:4px solid #c24156}}
-.function-modified{{background:#fff7df;border-left:4px solid #d39e00}}
-.test-item{{background:var(--panel);padding:10px 15px;border:1px solid var(--line);border-radius:8px;margin:5px 0;font-family:monospace;font-size:14px}}
-.footer{{margin-top:40px;text-align:center;color:var(--muted);font-size:14px;border-top:1px solid var(--line);padding-top:20px}}
-@media (max-width:768px){{.summary{{grid-template-columns:repeat(2,1fr)}}body{{padding:16px 10px}}.container{{padding:22px}}}}
-</style>
-</head>
-<body>
-<div class="container">
-<h1>API Change Report</h1>
-<div class="meta"><strong>Repository:</strong> {os.getcwd()}<br><strong>Date:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</div>
-<div class="summary">
-<div class="card card-added">Added: {len(changes.get('added', []))}</div>
-<div class="card card-removed">Removed: {len(changes.get('removed', []))}</div>
-<div class="card card-modified">Modified: {len(changes.get('modified', []))}</div>
-<div class="card card-total">Total: {len(changes.get('added', [])) + len(changes.get('removed', [])) + len(changes.get('modified', []))}</div>
-</div>
-"""
-    if changes.get('added'):
-        html += '<div class="section"><h2>Functions Added</h2>'
-        for f in changes['added']:
-            html += f'<div class="function-item function-added">{f.get("file","")} :: {f["name"]}({", ".join(f.get("params", []))})</div>'
-        html += '</div>'
-    if changes.get('removed'):
-        html += '<div class="section"><h2>Functions Removed</h2>'
-        for f in changes['removed']:
-            html += f'<div class="function-item function-removed">{f.get("file","")} :: {f["name"]}({", ".join(f.get("params", []))})</div>'
-        html += '</div>'
-    if changes.get('modified'):
-        html += '<div class="section"><h2>Functions Modified</h2>'
-        for f in changes['modified']:
-            old = ', '.join(f.get('old_params', []))
-            new = ', '.join(f.get('new_params', []))
-            html += f'<div class="function-item function-modified">{f.get("file","")} :: {f["name"]}: ({old}) → ({new})</div>'
-        html += '</div>'
-    if impacted_tests:
-        html += f'<div class="section"><h2>Impacted Tests ({len(impacted_tests)})</h2>'
-        for t in impacted_tests:
-            html += f'<div class="test-item">{t}()</div>'
-        html += '</div>'
-    html += '<div class="footer">Generated by <strong>API Change Tracker</strong> v1.0</div></div></body></html>'
-    with open(output_path, 'w', encoding='utf-8') as f:
-        f.write(html)
-    return output_path
-
-# Main
-
-def main():
-    parser = argparse.ArgumentParser(description="API Change Tracker")
-    parser.add_argument('path', nargs='?', default=os.getcwd(), help="Chemin du repo")
-    parser.add_argument('--old-ref', default='HEAD', help="Ancienne référence Git ou dossier")
-    parser.add_argument('--new-ref', default='HEAD', help="Nouvelle référence Git ou dossier")
-    parser.add_argument('--output', '-o', help="Rapport HTML")
-    parser.add_argument(
-        '--email',
-        default=None,
-        help="Destinataire unique optionnel, sinon mapping author -> email"
+def generate_html_report(
+    changes: Dict[str, Any],
+    impacted_tests: List[Any],
+    output_path: str = "report.html",
+    repo: Optional[str] = None,
+    old_ref: str = "",
+    new_ref: str = "",
+    owners: Optional[List[Dict[str, Any]]] = None,
+) -> str:
+    return _render_html_report(
+        changes,
+        impacted_tests,
+        output_path=output_path,
+        repo=repo,
+        old_ref=old_ref,
+        new_ref=new_ref,
+        owners=owners,
     )
-    parser.add_argument('--verbose', '-v', action='store_true', help="Mode détaillé")
-    parser.add_argument('--json', action='store_true', help="Sortie JSON uniquement")
+
+
+# CLI
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="API Change Tracker")
+    parser.add_argument("path", nargs="?", default=os.getcwd(), help="Chemin du dépôt")
+    parser.add_argument("--old-ref", default="HEAD", help="Ancienne référence Git, dossier ou fichier")
+    parser.add_argument("--new-ref", default="HEAD", help="Nouvelle référence Git, dossier ou fichier")
+    parser.add_argument("--output", "-o", help="Fichier de rapport à générer")
+    parser.add_argument(
+        "--format",
+        choices=["html", "md", "json"],
+        default=None,
+        help="Format du rapport (html, md ou json)",
+    )
+    parser.add_argument(
+        "--include-internal",
+        action="store_true",
+        help="Inclure les symboles internes/privés dans l'analyse",
+    )
+    parser.add_argument(
+        "--notify",
+        action="store_true",
+        help="Envoyer réellement les notifications SMTP aux responsables",
+    )
+    parser.add_argument(
+        "--email",
+        default=None,
+        help="Destinataire unique optionnel (avec --notify)",
+    )
+    parser.add_argument(
+        "--fail-on-breaking",
+        action="store_true",
+        help="Retourner le code de sortie 2 si des changements breaking sont détectés (CI)",
+    )
+    parser.add_argument("--config", default=None, help="Chemin vers .api-tracker.json/.yml")
+    parser.add_argument("--verbose", "-v", action="store_true", help="Mode détaillé")
+    parser.add_argument("--json", action="store_true", help="Sortie JSON complète sur stdout")
     args = parser.parse_args()
+
     try:
         repository_path = os.path.abspath(os.path.expanduser(args.path))
-        changes = detect_changes(repository_path, args.old_ref, args.new_ref, args.verbose)
-        changed_funcs = (
-            [{"name": f["name"], "file": f.get("file", "")} for f in changes["modified"]]
-            + [{"name": f["name"], "file": f.get("file", "")} for f in changes["added"]]
-            + [{"name": f["name"], "file": f.get("file", "")} for f in changes["removed"]]
+        config = load_tracker_config(repository_path, args.config)
+        changes = detect_changes(
+            repository_path,
+            args.old_ref,
+            args.new_ref,
+            verbose=args.verbose,
+            include_internal=args.include_internal,
         )
-        impacted = []
-        if changed_funcs:
-            for test_file in iter_test_files(repository_path):
-                impacted.extend(find_impacted_tests(test_file, changed_funcs))
-            impacted = sorted(set(impacted))
-        if impacted:
-            if args.email:
-                for test in impacted:
-                    subject = f"[API Change] Test impacte: {test}"
-                    body = build_notification_message(repository_path, changes, [test])
-                    send_email_notification(args.email, subject, body)
-            else:
-                notify_impacted_tests(args.path, changes, impacted)
+
+        # Déterminer où chercher les suites de tests
+        test_search_root = repository_path
+        if os.path.isdir(args.new_ref):
+            test_search_root = os.path.abspath(args.new_ref)
+
+        impacts = analyze_impact(test_search_root, changes)
+        owners = resolve_owners(test_search_root, impacts, config=config)
+
+        if args.notify and impacts:
+            notify_impacted_tests(
+                test_search_root,
+                changes,
+                impacts,
+                owners=owners,
+                recipient_override=args.email,
+            )
+
+        report_payload = build_json_report(
+            repository_path,
+            changes,
+            impacts,
+            owners=owners,
+            old_ref=args.old_ref,
+            new_ref=args.new_ref,
+        )
+
         if args.output:
-            generate_html_report(changes, impacted, args.output)
-            print(f"Rapport généré: {args.output}")
-        else:
-            result = {
-                "status": "success",
-                "summary": {
-                    "added": len(changes['added']),
-                    "removed": len(changes['removed']),
-                    "modified": len(changes['modified']),
-                    "impacted_tests": len(impacted),
-                },
-            }
-            if args.json:
-                print(json.dumps(result, ensure_ascii=False, indent=2))
+            fmt = args.format
+            if not fmt:
+                ext = os.path.splitext(args.output)[1].lower()
+                fmt = "md" if ext == ".md" else ("json" if ext == ".json" else "html")
+            if fmt == "md":
+                md = generate_markdown_report(
+                    changes, impacts, repo=repository_path, old_ref=args.old_ref, new_ref=args.new_ref
+                )
+                with open(args.output, "w", encoding="utf-8") as f:
+                    f.write(md)
+            elif fmt == "json":
+                with open(args.output, "w", encoding="utf-8") as f:
+                    json.dump(report_payload, f, ensure_ascii=False, indent=2)
             else:
-                print("\nRésumé:")
-                print(f"  Ajoutées: {result['summary']['added']}")
-                print(f"  Supprimées: {result['summary']['removed']}")
-                print(f"  Modifiées: {result['summary']['modified']}")
-                if impacted:
-                    print(f"  Tests impactés: {result['summary']['impacted_tests']}")
-    except Exception as e:
-        payload = error_payload(e)
+                generate_html_report(
+                    changes,
+                    impacts,
+                    output_path=args.output,
+                    repo=repository_path,
+                    old_ref=args.old_ref,
+                    new_ref=args.new_ref,
+                    owners=owners,
+                )
+            if not args.json:
+                print(f"Rapport généré ({fmt}): {args.output}")
+
+        if args.json:
+            print(json.dumps(report_payload, ensure_ascii=False, indent=2))
+        elif not args.output:
+            summary = report_payload["summary"]
+            if args.format == "md":
+                print(
+                    generate_markdown_report(
+                        changes, impacts, repo=repository_path, old_ref=args.old_ref, new_ref=args.new_ref
+                    )
+                )
+            else:
+                print("\nRésumé :")
+                print(f"  Breaking : {summary['breaking']}")
+                print(f"  Potentiels : {summary['potentially_breaking']}")
+                print(f"  Ajoutées : {summary['added']}")
+                print(f"  Supprimées : {summary['removed']}")
+                print(f"  Modifiées : {summary['modified']}")
+                print(f"  Classes impactées : {summary['classes_changed']}")
+                print(f"  Tests impactés : {summary['impacted_tests']}")
+                if owners:
+                    print("  Responsables :")
+                    for owner in owners:
+                        print(f"    - {owner['email']} ({owner['test_count']} test(s))")
+
+        if args.fail_on_breaking and report_payload["summary"]["breaking"] > 0:
+            sys.exit(2)
+
+    except Exception as exc:
+        payload = error_payload(exc)
         if args.json:
             print(json.dumps(payload, ensure_ascii=False, indent=2))
         else:
             print(f"Erreur [{payload['code']}]: {payload['message']}")
-            for key, value in payload.get('details', {}).items():
+            for key, value in payload.get("details", {}).items():
                 print(f"  {key}: {value}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

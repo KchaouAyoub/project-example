@@ -349,6 +349,10 @@
                 </div>
             </div>
             <div id="errorMessage" class="error"></div>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:500;cursor:pointer;">
+                <input type="checkbox" id="includeInternal" style="width:auto;min-height:auto;">
+                Inclure les symboles internes / privés
+            </label>
 
             <div class="btn-group">
                 <button id="analyzeBtn" onclick="runAnalysis()">Lancer l'analyse (Git)</button>
@@ -363,7 +367,10 @@
             <div id="loadingIndicator" class="loading">Analyse en cours...</div>
             <div id="summaryContainer" class="summary"></div>
             <div id="detailsContainer" class="details"></div>
-            <button id="reportBtn" class="btn-success hidden" onclick="generateReport()">Générer le rapport HTML</button>
+            <div class="btn-group">
+                <button id="reportBtn" class="btn-success hidden" onclick="generateReport()">Générer le rapport HTML</button>
+                <button id="markdownBtn" class="btn-snapshot hidden" onclick="downloadMarkdown()">Télécharger le rapport Markdown</button>
+            </div>
             <div id="reportContainer" class="hidden">
                 <h3 style="margin-top:15px;">Aperçu du rapport</h3>
                 <iframe id="reportFrame" class="report-frame"></iframe>
@@ -532,11 +539,13 @@
             document.getElementById('analyzeBtn').disabled = true;
             hideError();
 
+            const includeInternal = document.getElementById('includeInternal')?.checked || false;
             try {
                 const res = await axios.post(`${API_URL}/analyze`, {
                     repo_path: path,
                     old_ref: oldRef,
-                    new_ref: newRef
+                    new_ref: newRef,
+                    include_internal: includeInternal
                 });
                 currentResult = res.data;
                 displayResults(currentResult);
@@ -566,8 +575,12 @@
             document.getElementById('analyzeNoGitBtn').disabled = true;
             hideError();
 
+            const includeInternal = document.getElementById('includeInternal')?.checked || false;
             try {
-                const res = await axios.post(`${API_URL}/analyze-no-git`, { repo_path: path });
+                const res = await axios.post(`${API_URL}/analyze-no-git`, {
+                    repo_path: path,
+                    include_internal: includeInternal
+                });
                 if (res.data.error) {
                     showError(res.data.error);
                     return;
@@ -584,27 +597,55 @@
 
         // Affichage des résultats
 
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function severityBadge(severity) {
+            if (severity === 'breaking') {
+                return '<span class="badge" style="background:#fee2e2;color:#991b1b;margin-left:8px;">BREAKING</span>';
+            }
+            if (severity === 'potentially_breaking') {
+                return '<span class="badge" style="background:#fef3c7;color:#92400e;margin-left:8px;">POTENTIAL</span>';
+            }
+            return '<span class="badge" style="background:#dcfce7;color:#166534;margin-left:8px;">SAFE</span>';
+        }
+
         function displayResults(data) {
             const summary = document.getElementById('summaryContainer');
             summary.innerHTML = `
+                <div class="card card-removed">${data.breaking || 0}<br><small>Breaking</small></div>
                 <div class="card card-added">${data.added || 0}<br><small>Ajoutées</small></div>
                 <div class="card card-removed">${data.removed || 0}<br><small>Supprimées</small></div>
                 <div class="card card-modified">${data.modified || 0}<br><small>Modifiées</small></div>
-                <div class="card card-total">${data.total || 0}<br><small>Total</small></div>
+                <div class="card card-total">${(data.details?.impacts || data.details?.impacted_tests || []).length}<br><small>Tests impactés</small></div>
             `;
 
             const details = document.getElementById('detailsContainer');
             let html = '';
             const changes = data.details?.changes || {};
+            const classes = data.details?.classes || {};
+
+            if ((classes.added?.length || 0) + (classes.removed?.length || 0) + (classes.modified?.length || 0) > 0) {
+                html += `<h3>Classes modifiées</h3><ul>`;
+                ['added', 'removed', 'modified'].forEach(kind => {
+                    (classes[kind] || []).forEach(c => {
+                        html += `<li class="${kind}">[${kind.toUpperCase()}] ${escapeHtml(c.file)} :: ${escapeHtml(c.qualified_name || c.name)} ${severityBadge(c.severity)}</li>`;
+                    });
+                });
+                html += `</ul>`;
+            }
 
             // Ajoutées
             if (changes.added && changes.added.length > 0) {
                 html += `<h3 style="color:#28a745;">Fonctions ajoutées (${changes.added.length})</h3><ul>`;
                 changes.added.forEach(f => {
-                    const params = (f.params || []).join(', ');
-                    const asyncTag = f.is_async ? 'async ' : '';
-                    const returnTag = f.return_type && f.return_type !== 'Any' ? ` → ${f.return_type}` : '';
-                    html += `<li class="added">${f.file || ''} :: ${asyncTag}${f.name}(${params})${returnTag}</li>`;
+                    const sig = f.signature || `${f.name}(${(f.params || []).join(', ')})`;
+                    html += `<li class="added">${escapeHtml(f.file || '')} :: ${escapeHtml(sig)} ${severityBadge(f.severity)}</li>`;
                 });
                 html += `</ul>`;
             }
@@ -613,10 +654,8 @@
             if (changes.removed && changes.removed.length > 0) {
                 html += `<h3 style="color:#dc3545;">Fonctions supprimées (${changes.removed.length})</h3><ul>`;
                 changes.removed.forEach(f => {
-                    const params = (f.params || []).join(', ');
-                    const asyncTag = f.is_async ? 'async ' : '';
-                    const returnTag = f.return_type && f.return_type !== 'Any' ? ` → ${f.return_type}` : '';
-                    html += `<li class="removed">${f.file || ''} :: ${asyncTag}${f.name}(${params})${returnTag}</li>`;
+                    const sig = f.signature || `${f.name}(${(f.params || []).join(', ')})`;
+                    html += `<li class="removed">${escapeHtml(f.file || '')} :: ${escapeHtml(sig)} ${severityBadge(f.severity || 'breaking')}</li>`;
                 });
                 html += `</ul>`;
             }
@@ -625,31 +664,30 @@
             if (changes.modified && changes.modified.length > 0) {
                 html += `<h3 style="color:#ffc107;">Fonctions modifiées (${changes.modified.length})</h3><ul>`;
                 changes.modified.forEach(f => {
-                    const old_params = (f.old_params || []).join(', ');
-                    const new_params = (f.new_params || []).join(', ');
-
                     html += `<li class="modified" style="margin-bottom:10px;">`;
-                    html += `<strong>${f.file || ''} :: ${f.name}</strong>`;
+                    html += `<strong>${escapeHtml(f.file || '')} :: ${escapeHtml(f.qualified_name || f.name)}</strong> ${severityBadge(f.severity)}`;
 
-                    if (old_params !== new_params) {
-                        html += `<br>  Paramètres : (${old_params}) → (${new_params})`;
+                    if (f.old_params || f.new_params) {
+                        html += `<br>  Paramètres : (${escapeHtml((f.old_params || []).join(', '))}) → (${escapeHtml((f.new_params || []).join(', '))})`;
+                    }
+                    if (f.params_reordered) {
+                        html += `<br>  Paramètres réordonnés`;
                     }
                     if (f.param_types_changed) {
-                        html += `<br>  Types : (${(f.old_param_types || []).join(', ')}) → (${(f.new_param_types || []).join(', ')})`;
+                        html += `<br>  Types : (${escapeHtml((f.old_param_types || []).join(', '))}) → (${escapeHtml((f.new_param_types || []).join(', '))})`;
                     }
-                    if (f.params_added && f.params_added.length > 0) {
-                        html += `<br>  Ajoutés : ${f.params_added.join(', ')}`;
-                    }
-                    if (f.params_removed && f.params_removed.length > 0) {
-                        html += `<br>  Supprimés : ${f.params_removed.join(', ')}`;
+                    if (f.defaults_changed && f.defaults_changed.length > 0) {
+                        const dc = f.defaults_changed.map(d => `${d.param}: ${d.old} → ${d.new}`).join(', ');
+                        html += `<br>  Valeurs par défaut : ${escapeHtml(dc)}`;
                     }
                     if (f.old_return !== f.new_return) {
-                        html += `<br>  Type de retour : ${f.old_return} → ${f.new_return}`;
+                        html += `<br>  Type de retour : ${escapeHtml(f.old_return)} → ${escapeHtml(f.new_return)}`;
                     }
                     if (f.old_async !== f.new_async) {
-                        const old_a = f.old_async ? 'async' : 'sync';
-                        const new_a = f.new_async ? 'async' : 'sync';
-                        html += `<br>  Async : ${old_a} → ${new_a}`;
+                        html += `<br>  Async : ${f.old_async ? 'async' : 'sync'} → ${f.new_async ? 'async' : 'sync'}`;
+                    }
+                    if (f.old_visibility !== f.new_visibility) {
+                        html += `<br>  Visibilité : ${escapeHtml(f.old_visibility)} → ${escapeHtml(f.new_visibility)}`;
                     }
                     if (f.body_changed) {
                         html += '<br>  Corps de la fonction modifié';
@@ -666,16 +704,26 @@
 
             details.innerHTML = html;
 
-            const impactedTests = data.details?.impacted_tests || [];
-            if (impactedTests.length > 0) {
-                details.innerHTML += `<h3 style="color:#17a2b8;">Tests impactés (${impactedTests.length})</h3><ul>`;
-                impactedTests.forEach(test => {
-                    details.innerHTML += `<li class="test">${test}()</li>`;
+            const impacts = data.details?.impacts || [];
+            if (impacts.length > 0) {
+                let table = `<h3 style="color:#17a2b8;">Tests impactés (${impacts.length})</h3>`;
+                table += '<table style="width:100%;border-collapse:collapse;font-size:13px;background:#fff;">';
+                table += '<thead><tr><th style="text-align:left;padding:6px;border-bottom:1px solid #d8e0ea;">Test</th><th style="text-align:left;padding:6px;border-bottom:1px solid #d8e0ea;">Ligne</th><th style="text-align:left;padding:6px;border-bottom:1px solid #d8e0ea;">API</th><th style="text-align:left;padding:6px;border-bottom:1px solid #d8e0ea;">Raison</th><th style="text-align:left;padding:6px;border-bottom:1px solid #d8e0ea;">Responsable</th></tr></thead><tbody>';
+                impacts.forEach(imp => {
+                    table += `<tr>
+                        <td style="padding:6px;border-bottom:1px solid #eef2f7;"><code>${escapeHtml(imp.test_file)} :: ${escapeHtml(imp.test_name)}</code></td>
+                        <td style="padding:6px;border-bottom:1px solid #eef2f7;">${escapeHtml(imp.line)}</td>
+                        <td style="padding:6px;border-bottom:1px solid #eef2f7;"><code>${escapeHtml(imp.symbol)}</code> ${severityBadge(imp.severity)}</td>
+                        <td style="padding:6px;border-bottom:1px solid #eef2f7;">${escapeHtml(imp.reason)}</td>
+                        <td style="padding:6px;border-bottom:1px solid #eef2f7;">${escapeHtml(imp.owner || '')} <small style="color:#64748b;">(${escapeHtml(imp.owner_source || '')})</small></td>
+                    </tr>`;
                 });
-                details.innerHTML += '</ul>';
+                table += '</tbody></table>';
+                details.innerHTML += table;
             }
 
             document.getElementById('reportBtn').classList.remove('hidden');
+            document.getElementById('markdownBtn').classList.remove('hidden');
         }
 
         // Rapport HTML
@@ -689,13 +737,15 @@
 
             const oldRef = document.getElementById('oldRef').value;
             const newRef = document.getElementById('newRef').value;
+            const includeInternal = document.getElementById('includeInternal')?.checked || false;
             document.getElementById('reportBtn').disabled = true;
 
             try {
                 const res = await axios.post(`${API_URL}/generate-report`, {
                     repo_path: path,
                     old_ref: oldRef,
-                    new_ref: newRef
+                    new_ref: newRef,
+                    include_internal: includeInternal
                 });
                 if (res.data.success) {
                     currentHtml = res.data.html;
@@ -708,6 +758,40 @@
                 showError('Erreur lors de la génération du rapport.');
             } finally {
                 document.getElementById('reportBtn').disabled = false;
+            }
+        }
+
+        async function downloadMarkdown() {
+            const path = currentPath || document.getElementById('projectPath').value;
+            if (!path) {
+                showError('Veuillez sélectionner un projet.');
+                return;
+            }
+            const oldRef = document.getElementById('oldRef').value;
+            const newRef = document.getElementById('newRef').value;
+            const includeInternal = document.getElementById('includeInternal')?.checked || false;
+            try {
+                const res = await axios.post(`${API_URL}/generate-markdown`, {
+                    repo_path: path,
+                    old_ref: oldRef,
+                    new_ref: newRef,
+                    include_internal: includeInternal
+                });
+                if (res.data.success) {
+                    const blob = new Blob([res.data.markdown], { type: 'text/markdown' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'rapport_api.md';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                } else {
+                    showError(res.data.error || 'Erreur lors de la génération du Markdown.');
+                }
+            } catch (e) {
+                showError('Erreur lors de la génération du rapport Markdown.');
             }
         }
 

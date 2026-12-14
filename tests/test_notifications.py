@@ -108,5 +108,5 @@ def test_find_owner_for_test_uses_author_mapping(tmp_path):
     )
 
     assert api_tracker.find_owner_for_test(str(tmp_path), "test_sample") == (
-        "kamounemna94@gmail.com"
+        "kchawayoub@gmail.com"
     )

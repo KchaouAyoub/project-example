@@ -9,7 +9,7 @@ def clean_data(data: list, remove_empty: bool = True) -> list:
     return result
 
 
-def normalize_data(data: list, *, min_value=0, max_value=1) -> list:
+def normalize_data(data: list, *, min_value=None, max_value=None) -> list:
     """Normalise une liste sur l'intervalle [0, 1]."""
     if not data:
         return []
@@ -25,7 +25,7 @@ def normalize_data(data: list, *, min_value=0, max_value=1) -> list:
     return [(x - min_value) / (max_value - min_value) for x in data]
 
 
-def filter_by_threshold(data: list, threshold: float,i: int) -> list:
+def filter_by_threshold(data: list, threshold: float) -> list:
     """Filtre les éléments supérieurs ou égaux au seuil."""
     return [x for x in data if x >= threshold]              
 
