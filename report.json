@@ -1,0 +1,351 @@
+{
+  "status": "success",
+  "analysis_date": "2026-12-14 14:17:57",
+  "repository": "E:\\summer-internship\\project-example",
+  "repository_path": "E:\\summer-internship\\project-example",
+  "old_ref": "HEAD",
+  "new_ref": "HEAD",
+  "summary": {
+    "added": 1,
+    "removed": 1,
+    "modified": 2,
+    "classes_changed": 0,
+    "breaking": 2,
+    "potentially_breaking": 1,
+    "total": 4,
+    "impacted_tests": 1
+  },
+  "changes": {
+    "added": [
+      {
+        "name": "complex",
+        "qualified_name": "complex",
+        "parent_class": null,
+        "params": [
+          "a",
+          "b",
+          "c"
+        ],
+        "param_types": [
+          "float",
+          "int",
+          "int"
+        ],
+        "param_defaults": [
+          null,
+          null,
+          "1"
+        ],
+        "param_details": [
+          {
+            "name": "a",
+            "type": "float",
+            "default": null,
+            "optional": false,
+            "position": 0,
+            "kind": "positional"
+          },
+          {
+            "name": "b",
+            "type": "int",
+            "default": null,
+            "optional": false,
+            "position": 1,
+            "kind": "positional"
+          },
+          {
+            "name": "c",
+            "type": "int",
+            "default": "1",
+            "optional": true,
+            "position": 2,
+            "kind": "positional"
+          }
+        ],
+        "return_type": "float",
+        "is_async": false,
+        "is_constructor": false,
+        "visibility": "public",
+        "is_exported_api": true,
+        "decorators": [],
+        "body_hash": "204fb6472575e3050317f94daea536f0fe754c966f59b38d7235089702760785",
+        "file": "examples/calculator.py",
+        "line": 24,
+        "language": "Python",
+        "signature": "complex(a: float, b: int, c: int = 1) -> float",
+        "severity": "non_breaking",
+        "is_breaking": false
+      }
+    ],
+    "removed": [
+      {
+        "name": "complex_operation",
+        "qualified_name": "complex_operation",
+        "parent_class": null,
+        "params": [
+          "a",
+          "b",
+          "c"
+        ],
+        "param_types": [
+          "int",
+          "int",
+          "int"
+        ],
+        "param_defaults": [
+          null,
+          null,
+          "1"
+        ],
+        "param_details": [
+          {
+            "name": "a",
+            "type": "int",
+            "default": null,
+            "optional": false,
+            "position": 0,
+            "kind": "positional"
+          },
+          {
+            "name": "b",
+            "type": "int",
+            "default": null,
+            "optional": false,
+            "position": 1,
+            "kind": "positional"
+          },
+          {
+            "name": "c",
+            "type": "int",
+            "default": "1",
+            "optional": true,
+            "position": 2,
+            "kind": "positional"
+          }
+        ],
+        "return_type": "float",
+        "is_async": false,
+        "is_constructor": false,
+        "visibility": "public",
+        "is_exported_api": true,
+        "decorators": [],
+        "body_hash": "204fb6472575e3050317f94daea536f0fe754c966f59b38d7235089702760785",
+        "file": "examples/calculator.py",
+        "line": 24,
+        "language": "Python",
+        "signature": "complex_operation(a: int, b: int, c: int = 1) -> float",
+        "severity": "breaking",
+        "is_breaking": true
+      }
+    ],
+    "modified": [
+      {
+        "name": "add",
+        "qualified_name": "add",
+        "file": "examples/calculator.py",
+        "line": 3,
+        "language": "Python",
+        "severity": "breaking",
+        "is_breaking": true,
+        "reasons": [
+          "Paramètre obligatoire ajouté à une API publique."
+        ],
+        "codes": [
+          "PARAM_ADDED"
+        ],
+        "params_added": [
+          "c"
+        ],
+        "params_removed": [],
+        "params_reordered": false,
+        "param_types_changed": true,
+        "defaults_changed": [],
+        "body_changed": true,
+        "old_params": [
+          "a",
+          "b"
+        ],
+        "new_params": [
+          "a",
+          "b",
+          "c"
+        ],
+        "old_param_types": [
+          "int",
+          "int"
+        ],
+        "new_param_types": [
+          "int",
+          "int",
+          "int"
+        ],
+        "old_param_defaults": [
+          null,
+          null
+        ],
+        "new_param_defaults": [
+          null,
+          null,
+          null
+        ],
+        "old_signature": "add(a: int, b: int) -> int",
+        "new_signature": "add(a: int, b: int, c: int) -> int"
+      },
+      {
+        "name": "subtract",
+        "qualified_name": "subtract",
+        "file": "examples/calculator.py",
+        "line": 18,
+        "language": "Python",
+        "severity": "potentially_breaking",
+        "is_breaking": false,
+        "reasons": [
+          "Valeur par défaut modifiée : le comportement peut changer pour les appelants existants."
+        ],
+        "codes": [
+          "PARAM_DEFAULT_CHANGED"
+        ],
+        "params_added": [],
+        "params_removed": [],
+        "params_reordered": false,
+        "param_types_changed": false,
+        "defaults_changed": [
+          {
+            "param": "b",
+            "old": null,
+            "new": "1"
+          }
+        ],
+        "body_changed": false,
+        "old_param_defaults": [
+          null,
+          null
+        ],
+        "new_param_defaults": [
+          null,
+          "1"
+        ],
+        "old_signature": "subtract(a, b) -> Any",
+        "new_signature": "subtract(a, b = 1) -> Any"
+      }
+    ]
+  },
+  "classes": {
+    "added": [],
+    "removed": [],
+    "modified": []
+  },
+  "findings": [
+    {
+      "code": "FN_ADDED",
+      "family": "function",
+      "name": "complex",
+      "qualified_name": "complex",
+      "file": "examples/calculator.py",
+      "line": 24,
+      "language": "Python",
+      "is_api": true,
+      "old_value": null,
+      "new_value": "complex(a: float, b: int, c: int = 1) -> float",
+      "extra": {},
+      "severity": "non_breaking",
+      "is_breaking": false,
+      "why": "Ajout rétrocompatible."
+    },
+    {
+      "code": "FN_REMOVED",
+      "family": "function",
+      "name": "complex_operation",
+      "qualified_name": "complex_operation",
+      "file": "examples/calculator.py",
+      "line": 24,
+      "language": "Python",
+      "is_api": true,
+      "old_value": "complex_operation(a: int, b: int, c: int = 1) -> float",
+      "new_value": null,
+      "extra": {},
+      "severity": "breaking",
+      "is_breaking": true,
+      "why": "Fonction ou méthode publique supprimée."
+    },
+    {
+      "code": "PARAM_ADDED",
+      "family": "signature",
+      "name": "add",
+      "qualified_name": "add",
+      "file": "examples/calculator.py",
+      "line": 3,
+      "language": "Python",
+      "is_api": true,
+      "old_value": null,
+      "new_value": "c",
+      "extra": {
+        "optional": false,
+        "at_end": true,
+        "default": null
+      },
+      "severity": "breaking",
+      "is_breaking": true,
+      "why": "Paramètre obligatoire ajouté à une API publique."
+    },
+    {
+      "code": "PARAM_DEFAULT_CHANGED",
+      "family": "signature",
+      "name": "subtract",
+      "qualified_name": "subtract",
+      "file": "examples/calculator.py",
+      "line": 18,
+      "language": "Python",
+      "is_api": true,
+      "old_value": "b=None",
+      "new_value": "b=1",
+      "extra": {},
+      "severity": "potentially_breaking",
+      "is_breaking": false,
+      "why": "Valeur par défaut modifiée : le comportement peut changer pour les appelants existants."
+    }
+  ],
+  "impacted_tests": [
+    {
+      "test_file": "tests/test_calculator.py",
+      "test_name": "test_add",
+      "line": 9,
+      "evidence": "assert add(2, 3) == 5",
+      "symbol": "add",
+      "symbol_name": "add",
+      "api_file": "examples/calculator.py",
+      "language": "PYTHON",
+      "change_kind": "modified",
+      "severity": "breaking",
+      "reason": "Paramètre obligatoire ajouté à une API publique.",
+      "owner": "kchawayoub@gmail.com",
+      "owner_source": "pytest-metadata"
+    }
+  ],
+  "owners": [
+    {
+      "email": "kchawayoub@gmail.com",
+      "sources": [
+        "pytest-metadata"
+      ],
+      "test_count": 1,
+      "impacts": [
+        {
+          "test_file": "tests/test_calculator.py",
+          "test_name": "test_add",
+          "line": 9,
+          "evidence": "assert add(2, 3) == 5",
+          "symbol": "add",
+          "symbol_name": "add",
+          "api_file": "examples/calculator.py",
+          "language": "PYTHON",
+          "change_kind": "modified",
+          "severity": "breaking",
+          "reason": "Paramètre obligatoire ajouté à une API publique.",
+          "owner": "kchawayoub@gmail.com",
+          "owner_source": "pytest-metadata"
+        }
+      ]
+    }
+  ]
+}

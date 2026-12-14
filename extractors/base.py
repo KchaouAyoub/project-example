@@ -35,3 +35,5 @@ class BaseExtractor(ABC):
     def language_name(self) -> str:
         """Retourne le nom du langage."""
         raise NotImplementedError
+    def _fonction_interne():
+        return 1

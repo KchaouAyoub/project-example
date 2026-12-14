@@ -618,7 +618,6 @@
         function displayResults(data) {
             const summary = document.getElementById('summaryContainer');
             summary.innerHTML = `
-                <div class="card card-removed">${data.breaking || 0}<br><small>Breaking</small></div>
                 <div class="card card-added">${data.added || 0}<br><small>Ajoutées</small></div>
                 <div class="card card-removed">${data.removed || 0}<br><small>Supprimées</small></div>
                 <div class="card card-modified">${data.modified || 0}<br><small>Modifiées</small></div>

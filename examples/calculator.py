@@ -1,7 +1,7 @@
 # math_lib/calculator.py - Version 2
 
-def add(a: int, b: int) -> int: 
-    return a + b 
+def add(a: int, b: int, c: int) -> int:
+    return a + b + c
 
 def multiply(a: float, b: float, c: float = 1) -> float:
     return a * b * c
@@ -15,12 +15,12 @@ def square(a: float) -> float:
 def power(a, c):
     return a ** c
 
-def subtract(a, b):
+def subtract(a, b=1):
     return a - b
 def divide_by_two(a):
     return a / 2
 def test_branch_function(x: float) -> float:
     return x * 10
-def complex_operation(a: int, b: int, c: int = 1) -> float:
+def complex(a: float, b: int, c: int = 1) -> float:
     result = (a + b) * c
     return result / 2

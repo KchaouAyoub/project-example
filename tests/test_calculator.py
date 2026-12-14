@@ -6,7 +6,7 @@ from examples.calculator import add, divide, multiply, power, square
     id="1", author="ayoubkchaw", domain="MATH", maxSeverity="major"
 )
 def test_add():
-    assert add(2, 3) == 5
+    assert add(2, 3,4) == 9
 
 @pytest.mark.metadata(
     id="2", author="fawzikchaw", domain="MATH", maxSeverity="minor"
