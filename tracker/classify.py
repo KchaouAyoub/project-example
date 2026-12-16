@@ -41,7 +41,6 @@ def max_severity(severities: list[str]) -> str:
         return SEVERITY_SAFE
     return max(severities, key=lambda s: _SEVERITY_RANK.get(s, 0))
 
-
 def classify_finding(finding: Dict[str, Any]) -> Dict[str, Any]:
     """Enrichit un finding avec `severity`, `is_breaking` et `why`."""
     code = str(finding.get("code", ""))

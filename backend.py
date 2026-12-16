@@ -334,6 +334,41 @@ def generate_markdown(request: AnalysisRequest):
         return {"success": False, "error": str(e)}
 
 
+@app.post("/generate-json")
+def generate_json(request: AnalysisRequest):
+    try:
+        is_git = is_git_repo(request.repo_path)
+        if is_git:
+            changes = detect_changes(
+                request.repo_path,
+                request.old_ref,
+                request.new_ref,
+                include_internal=request.include_internal,
+            )
+            old_ref, new_ref = request.old_ref, request.new_ref
+        else:
+            changes = _compare_snapshot(
+                request.repo_path,
+                include_internal=request.include_internal,
+            )
+            old_ref, new_ref = "snapshot", "working-tree"
+
+        config = load_tracker_config(request.repo_path)
+        impacts = analyze_impact(request.repo_path, changes)
+        owners = resolve_owners(request.repo_path, impacts, config=config)
+        payload = build_json_report(
+            request.repo_path,
+            changes,
+            impacts,
+            owners=owners,
+            old_ref=old_ref,
+            new_ref=new_ref,
+        )
+        return {"success": True, "json": payload}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
 @app.get("/interface")
 def interface():
     html_path = os.path.join(os.path.dirname(__file__), "interface.html")

@@ -16,13 +16,13 @@ public:
         }
         return a + b;
     }   
-    float divide(int a, int b ) {
+    float divide(int a, int b , int precision = 2) {
         if (b == 0) {
             throw std::invalid_argument("Cannot divide by zero");
-        }   
+        }   precision = std::max(0, precision);
         return static_cast<float>(a) / b;
     }   
-    bool multiply(int a, int b) {
+    bool multiply(int a, int b, int precision = 2) {
         int result = a * b;
         if (result / b != a) {
             throw std::overflow_error("Integer overflow occurred during multiplication");

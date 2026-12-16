@@ -14,8 +14,8 @@ from string_utils import reverse_string, count_vowels, capitalize_words, slow_re
     maxSeverity="minor"
 )
 def test_reverse_string():
-    assert reverse_string("hello") == "olleh"
-    assert reverse_string("") == ""
+    assert reverse_string("hello", 4) == "olleh"
+    assert reverse_string("", 0) == ""
 
 
 @pytest.mark.metadata(
@@ -31,7 +31,7 @@ def test_count_vowels():
 
 @pytest.mark.metadata(
     id="32",
-    author="emnakamoun",
+    author="ayoubkchaw",
     domain="STRING",
     maxSeverity="minor"
 )

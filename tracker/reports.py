@@ -135,29 +135,35 @@ body{{font-family:'Segoe UI',system-ui,sans-serif;color:var(--ink);background:#e
 h1{{color:var(--primary);border-bottom:3px solid var(--primary);padding-bottom:14px;margin-bottom:22px}}
 h2{{color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:14px;font-size:1.2rem}}
 .meta{{background:var(--panel);padding:12px 16px;border:1px solid var(--line);border-radius:8px;margin-bottom:22px;font-size:14px;color:var(--muted)}}
-.summary{{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px}}
-.card{{padding:16px;border:1px solid var(--line);border-radius:10px;text-align:center;font-weight:700}}
-.card span{{display:block;font-size:1.6rem;margin-bottom:4px}}
+.summary{{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px;margin:18px 0 28px}}
+.card{{padding:17px;border:1px solid var(--line);border-radius:10px;text-align:center;background:#fff;box-shadow:0 3px 10px rgba(23,32,51,.04)}}
+.card span{{display:block;font-size:1.7rem;line-height:1.2;margin-bottom:5px}}
+.card-label{{color:var(--muted);font-size:13px;font-weight:600}}
 .card-added{{background:#e8f6ee;color:#146c43;border-left:5px solid #198754}}
 .card-removed{{background:#fbecef;color:#a23146;border-left:5px solid #c24156}}
 .card-modified{{background:#fff7df;color:#946c00;border-left:5px solid #d39e00}}
-.card-breaking{{background:#fde8ea;color:#9b1c1c;border-left:5px solid #dc2626}}
 .card-total{{background:#e8f2ff;color:#1456a0;border-left:5px solid #1769e0}}
-.section{{margin-bottom:26px}}
-.item{{padding:12px 14px;border:1px solid var(--line);border-radius:8px;margin:8px 0;font-family:Consolas,monospace;font-size:13px}}
+.section{{margin-bottom:22px;padding:18px;border:1px solid var(--line);border-radius:12px;background:#fff}}
+.section h2{{display:flex;align-items:center;justify-content:space-between;gap:12px}}
+.section-count{{display:inline-flex;min-width:28px;height:28px;align-items:center;justify-content:center;padding:0 8px;border-radius:999px;background:#eef2f7;color:var(--ink);font-size:13px}}
+.item{{padding:12px 14px;border:1px solid var(--line);border-radius:8px;margin:8px 0;font-family:Consolas,monospace;font-size:13px;overflow-wrap:anywhere}}
 .item-added{{background:#f0faf4;border-left:4px solid #198754}}
 .item-removed{{background:#fdf2f4;border-left:4px solid #c24156}}
 .item-modified{{background:#fffaf0;border-left:4px solid #d39e00}}
 .detail{{font-family:'Segoe UI',sans-serif;font-size:13px;color:#334155;margin-top:4px}}
+.table-wrap{{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff}}
 .badge{{display:inline-block;padding:2px 8px;border-radius:999px;font-family:'Segoe UI',sans-serif;font-size:11px;font-weight:700;margin-left:8px}}
 .badge-breaking{{background:#fee2e2;color:#991b1b}}
 .badge-potential{{background:#fef3c7;color:#92400e}}
 .badge-safe{{background:#dcfce7;color:#166534}}
-table{{width:100%;border-collapse:collapse;font-size:13px}}
-th,td{{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}}
-th{{background:var(--panel);color:#334155}}
+table{{width:100%;min-width:720px;border-collapse:collapse;font-size:13px}}
+th,td{{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}}
+th{{background:#eef3f9;color:#334155;font-size:12px;white-space:nowrap}}
+tbody tr:nth-child(even){{background:#f8fafc}}
+tbody tr:last-child td{{border-bottom:0}}
 code{{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace}}
 .footer{{margin-top:32px;text-align:center;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}}
+@media(max-width:640px){{body{{padding:12px}}.container{{padding:18px}}.section{{padding:14px}}}}
 </style>
 </head>
 <body>
@@ -165,31 +171,39 @@ code{{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-family:Consolas,
 <h1>API Change Report</h1>
 <div class="meta"><strong>Dépôt :</strong> {repo_display}{refs_line}<br><strong>Date :</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</div>
 <div class="summary">
-<div class="card card-breaking"><span>{summary['breaking']}</span>Breaking</div>
-<div class="card card-added"><span>{summary['added']}</span>Ajoutées</div>
-<div class="card card-removed"><span>{summary['removed']}</span>Supprimées</div>
-<div class="card card-modified"><span>{summary['modified']}</span>Modifiées</div>
-<div class="card card-total"><span>{summary['impacted_tests']}</span>Tests impactés</div>
+<div class="card card-added"><span>{summary['added']}</span><div class="card-label">Fonctions ajoutées</div></div>
+<div class="card card-removed"><span>{summary['removed']}</span><div class="card-label">Fonctions supprimées</div></div>
+<div class="card card-modified"><span>{summary['modified']}</span><div class="card-label">Fonctions modifiées</div></div>
+<div class="card card-total"><span>{summary['classes_changed']}</span><div class="card-label">Changements de classes</div></div>
+<div class="card card-total"><span>{summary['impacted_tests']}</span><div class="card-label">Tests impactés</div></div>
 </div>"""
     ]
 
     classes = changes.get("classes") or {}
-    if any(classes.get(k) for k in ("added", "removed", "modified")):
-        parts.append('<div class="section"><h2>Classes modifiées</h2>')
-        for kind, css in (("added", "item-added"), ("removed", "item-removed"), ("modified", "item-modified")):
-            for c in classes.get(kind) or []:
-                badge = _severity_badge_html(c.get("severity", "non_breaking"))
-                extra = ""
-                if c.get("changes"):
-                    extra = f'<div class="detail">{html.escape("; ".join(c["changes"]))}</div>'
-                parts.append(
-                    f'<div class="item {css}">[{kind.upper()}] {html.escape(str(c.get("file", "")))} :: '
-                    f'{html.escape(str(c.get("qualified_name") or c.get("name", "")))}{badge}{extra}</div>'
-                )
+    for kind, title, css in (
+        ("added", "Classes ajoutées", "item-added"),
+        ("removed", "Classes supprimées", "item-removed"),
+        ("modified", "Classes modifiées", "item-modified"),
+    ):
+        class_items = classes.get(kind) or []
+        if not class_items:
+            continue
+        parts.append(
+            f'<div class="section"><h2>{title}<span class="section-count">{len(class_items)}</span></h2>'
+        )
+        for c in class_items:
+            badge = _severity_badge_html(c.get("severity", "non_breaking"))
+            extra = ""
+            if c.get("changes"):
+                extra = f'<div class="detail">{html.escape("; ".join(c["changes"]))}</div>'
+            parts.append(
+                f'<div class="item {css}">[{kind.upper()}] {html.escape(str(c.get("file", "")))} :: '
+                f'{html.escape(str(c.get("qualified_name") or c.get("name", "")))}{badge}{extra}</div>'
+            )
         parts.append("</div>")
 
     if changes.get("added"):
-        parts.append('<div class="section"><h2>Fonctions ajoutées</h2>')
+        parts.append(f'<div class="section"><h2>Fonctions ajoutées<span class="section-count">{len(changes["added"])}</span></h2>')
         for f in changes["added"]:
             sig = f.get("signature") or f"{f['name']}({', '.join(f.get('params', []))})"
             parts.append(
@@ -199,7 +213,7 @@ code{{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-family:Consolas,
         parts.append("</div>")
 
     if changes.get("removed"):
-        parts.append('<div class="section"><h2>Fonctions supprimées</h2>')
+        parts.append(f'<div class="section"><h2>Fonctions supprimées<span class="section-count">{len(changes["removed"])}</span></h2>')
         for f in changes["removed"]:
             sig = f.get("signature") or f"{f['name']}({', '.join(f.get('params', []))})"
             parts.append(
@@ -209,7 +223,7 @@ code{{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-family:Consolas,
         parts.append("</div>")
 
     if changes.get("modified"):
-        parts.append('<div class="section"><h2>Fonctions modifiées</h2>')
+        parts.append(f'<div class="section"><h2>Fonctions modifiées<span class="section-count">{len(changes["modified"])}</span></h2>')
         for f in changes["modified"]:
             qname = f.get("qualified_name") or f.get("name", "")
             badge = _severity_badge_html(f.get("severity", "potentially_breaking"))
@@ -247,17 +261,14 @@ code{{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-family:Consolas,
         parts.append("</div>")
 
     if impacted_tests:
-        parts.append(f'<div class="section"><h2>Tests impactés ({len(impacted_tests)})</h2>')
+        parts.append(f'<div class="section"><h2>Tests impactés<span class="section-count">{len(impacted_tests)}</span></h2>')
         parts.append(
-            "<table><thead><tr><th>Fichier / Test</th><th>Ligne</th><th>API impactée</th>"
+            '<div class="table-wrap"><table><thead><tr><th>Fichier / Test</th><th>Ligne</th><th>API impactée</th>'
             "<th>Sévérité</th><th>Raison</th><th>Responsable</th></tr></thead><tbody>"
         )
         for raw in impacted_tests:
             imp = _normalize_impact_entry(raw)
             loc = f"{imp.get('test_file', '')} :: {imp.get('test_name', '')}".strip(" :")
-            owner_txt = imp.get("owner") or ""
-            if imp.get("owner_source"):
-                owner_txt += f" ({imp['owner_source']})"
             parts.append(
                 "<tr>"
                 f"<td><code>{html.escape(loc)}</code></td>"
@@ -265,10 +276,10 @@ code{{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-family:Consolas,
                 f"<td><code>{html.escape(str(imp.get('symbol', '')))}</code></td>"
                 f"<td>{_severity_badge_html(str(imp.get('severity', '')))}</td>"
                 f"<td>{html.escape(str(imp.get('reason', '')))}</td>"
-                f"<td>{html.escape(owner_txt)}</td>"
+                f"<td>{html.escape(str(imp.get('owner') or ''))}</td>"
                 "</tr>"
             )
-        parts.append("</tbody></table></div>")
+        parts.append("</tbody></table></div></div>")
 
     parts.append('<div class="footer">Généré par <strong>API Change Tracker</strong></div></div></body></html>')
     content = "\n".join(parts)

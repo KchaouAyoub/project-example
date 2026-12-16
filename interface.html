@@ -180,16 +180,29 @@
         }
         .summary {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
             gap: 15px;
-            margin: 15px 0;
+            margin: 18px 0 24px;
         }
         .card {
-            padding: 15px;
-            border-radius: 8px;
+            padding: 16px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
             text-align: center;
-            font-weight: bold;
-            font-size: 1.1rem;
+            background: var(--surface);
+            box-shadow: 0 3px 10px rgba(23, 32, 51, 0.04);
+        }
+        .card strong {
+            display: block;
+            font-size: 1.65rem;
+            line-height: 1.2;
+        }
+        .card small {
+            display: block;
+            margin-top: 5px;
+            color: var(--muted);
+            font-size: 0.85rem;
+            font-weight: 600;
         }
         .card-added {
             background: #d4edda;
@@ -246,37 +259,118 @@
         .hidden {
             display: none;
         }
-        .details ul {
+        .details {
+            display: grid;
+            gap: 16px;
+        }
+        .result-group {
+            min-width: 0;
+            padding: 18px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: var(--surface);
+        }
+        .result-group h3 {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 0;
+            font-size: 1.05rem;
+        }
+        .section-count {
+            display: inline-flex;
+            min-width: 28px;
+            height: 28px;
+            align-items: center;
+            justify-content: center;
+            padding: 0 8px;
+            border-radius: 999px;
+            background: #eef2f7;
+            color: var(--ink);
+            font-size: 0.82rem;
+        }
+        .detail-list {
             list-style: none;
+            display: grid;
+            gap: 8px;
             padding: 0;
+            margin-top: 14px;
         }
-        .details ul li {
-            padding: 6px 12px;
-            border-radius: 4px;
-            margin: 4px 0;
-            font-family: monospace;
-            font-size: 13px;
+        .detail-list li {
+            padding: 12px 14px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #fff;
+            font-size: 0.92rem;
+            overflow-wrap: anywhere;
         }
-        .details ul li.added {
+        .detail-list li.added {
             background: #d4edda;
             border-left: 3px solid #28a745;
         }
-        .details ul li.modified {
+        .detail-list li.modified {
             background: #fff3cd;
             border-left: 3px solid #ffc107;
         }
-        .details ul li.removed {
+        .detail-list li.removed {
             background: #f8d7da;
             border-left: 3px solid #dc3545;
         }
-        .details ul li.test {
-            background: #cce5ff;
-            border-left: 3px solid #17a2b8;
+        .detail-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
         }
-        .details h3 {
-            margin-top: 15px;
-            margin-bottom: 8px;
-            font-size: 1rem;
+        .detail-row code {
+            overflow-wrap: anywhere;
+        }
+        .detail-note {
+            margin-top: 7px;
+            color: var(--muted);
+            font-size: 0.86rem;
+            line-height: 1.5;
+        }
+        .table-wrap {
+            min-width: 0;
+            max-width: 100%;
+            overflow-x: auto;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--surface);
+        }
+        .impact-table {
+            width: 100%;
+            min-width: 720px;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        .impact-table th,
+        .impact-table td {
+            padding: 11px 12px;
+            border-bottom: 1px solid var(--line);
+            text-align: left;
+            vertical-align: top;
+        }
+        .impact-table th {
+            background: #eef3f9;
+            color: #334155;
+            font-size: 0.82rem;
+            white-space: nowrap;
+        }
+        .impact-table tbody tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        .impact-table tbody tr:last-child td {
+            border-bottom: 0;
+        }
+        .empty-state {
+            padding: 24px;
+            border: 1px dashed var(--line);
+            border-radius: 10px;
+            color: var(--muted);
+            text-align: center;
         }
         .report-frame {
             width: 100%;
@@ -369,7 +463,7 @@
             <div id="detailsContainer" class="details"></div>
             <div class="btn-group">
                 <button id="reportBtn" class="btn-success hidden" onclick="generateReport()">Générer le rapport HTML</button>
-                <button id="markdownBtn" class="btn-snapshot hidden" onclick="downloadMarkdown()">Télécharger le rapport Markdown</button>
+                <button id="jsonBtn" class="btn-snapshot hidden" onclick="downloadJson()">Télécharger le rapport JSON</button>
             </div>
             <div id="reportContainer" class="hidden">
                 <h3 style="margin-top:15px;">Aperçu du rapport</h3>
@@ -616,113 +710,125 @@
         }
 
         function displayResults(data) {
-            const summary = document.getElementById('summaryContainer');
-            summary.innerHTML = `
-                <div class="card card-added">${data.added || 0}<br><small>Ajoutées</small></div>
-                <div class="card card-removed">${data.removed || 0}<br><small>Supprimées</small></div>
-                <div class="card card-modified">${data.modified || 0}<br><small>Modifiées</small></div>
-                <div class="card card-total">${(data.details?.impacts || data.details?.impacted_tests || []).length}<br><small>Tests impactés</small></div>
-            `;
-
-            const details = document.getElementById('detailsContainer');
-            let html = '';
             const changes = data.details?.changes || {};
             const classes = data.details?.classes || {};
+            const impacts = data.details?.impacts || data.details?.impacted_tests || [];
+            const classCount = ['added', 'removed', 'modified']
+                .reduce((total, kind) => total + (classes[kind] || []).length, 0);
 
-            if ((classes.added?.length || 0) + (classes.removed?.length || 0) + (classes.modified?.length || 0) > 0) {
-                html += `<h3>Classes modifiées</h3><ul>`;
-                ['added', 'removed', 'modified'].forEach(kind => {
-                    (classes[kind] || []).forEach(c => {
-                        html += `<li class="${kind}">[${kind.toUpperCase()}] ${escapeHtml(c.file)} :: ${escapeHtml(c.qualified_name || c.name)} ${severityBadge(c.severity)}</li>`;
-                    });
+            document.getElementById('summaryContainer').innerHTML = `
+                <div class="card card-added"><strong>${data.added || 0}</strong><small>Fonctions ajoutées</small></div>
+                <div class="card card-removed"><strong>${data.removed || 0}</strong><small>Fonctions supprimées</small></div>
+                <div class="card card-modified"><strong>${data.modified || 0}</strong><small>Fonctions modifiées</small></div>
+                <div class="card card-total"><strong>${classCount}</strong><small>Changements de classes</small></div>
+                <div class="card card-total"><strong>${impacts.length}</strong><small>Tests impactés</small></div>
+            `;
+
+            const renderGroup = (title, items, renderItem) => {
+                if (!items.length) return '';
+                return `
+                    <section class="result-group">
+                        <h3>${title}<span class="section-count">${items.length}</span></h3>
+                        <ul class="detail-list">${items.map(renderItem).join('')}</ul>
+                    </section>
+                `;
+            };
+
+            let html = '';
+            const classTitles = {
+                added: 'Classes ajoutées',
+                removed: 'Classes supprimées',
+                modified: 'Classes modifiées'
+            };
+            ['added', 'removed', 'modified'].forEach(kind => {
+                html += renderGroup(classTitles[kind], classes[kind] || [], c => {
+                    const name = c.qualified_name || c.name || '';
+                    const changesText = (c.changes || []).join('; ');
+                    return `<li class="${kind}">
+                        <div class="detail-row">
+                            <code>${escapeHtml(c.file || '')} :: ${escapeHtml(name)}</code>
+                            ${severityBadge(c.severity)}
+                        </div>
+                        ${changesText ? `<p class="detail-note">${escapeHtml(changesText)}</p>` : ''}
+                    </li>`;
                 });
-                html += `</ul>`;
-            }
+            });
 
-            // Ajoutées
-            if (changes.added && changes.added.length > 0) {
-                html += `<h3 style="color:#28a745;">Fonctions ajoutées (${changes.added.length})</h3><ul>`;
-                changes.added.forEach(f => {
-                    const sig = f.signature || `${f.name}(${(f.params || []).join(', ')})`;
-                    html += `<li class="added">${escapeHtml(f.file || '')} :: ${escapeHtml(sig)} ${severityBadge(f.severity)}</li>`;
-                });
-                html += `</ul>`;
-            }
+            html += renderGroup('Fonctions ajoutées', changes.added || [], f => {
+                const sig = f.signature || `${f.name}(${(f.params || []).join(', ')})`;
+                return `<li class="added"><div class="detail-row">
+                    <code>${escapeHtml(f.file || '')} :: ${escapeHtml(sig)}</code>
+                    ${severityBadge(f.severity)}
+                </div></li>`;
+            });
 
-            // Supprimées
-            if (changes.removed && changes.removed.length > 0) {
-                html += `<h3 style="color:#dc3545;">Fonctions supprimées (${changes.removed.length})</h3><ul>`;
-                changes.removed.forEach(f => {
-                    const sig = f.signature || `${f.name}(${(f.params || []).join(', ')})`;
-                    html += `<li class="removed">${escapeHtml(f.file || '')} :: ${escapeHtml(sig)} ${severityBadge(f.severity || 'breaking')}</li>`;
-                });
-                html += `</ul>`;
-            }
+            html += renderGroup('Fonctions supprimées', changes.removed || [], f => {
+                const sig = f.signature || `${f.name}(${(f.params || []).join(', ')})`;
+                return `<li class="removed"><div class="detail-row">
+                    <code>${escapeHtml(f.file || '')} :: ${escapeHtml(sig)}</code>
+                    ${severityBadge(f.severity || 'breaking')}
+                </div></li>`;
+            });
 
-            // Modifiées
-            if (changes.modified && changes.modified.length > 0) {
-                html += `<h3 style="color:#ffc107;">Fonctions modifiées (${changes.modified.length})</h3><ul>`;
-                changes.modified.forEach(f => {
-                    html += `<li class="modified" style="margin-bottom:10px;">`;
-                    html += `<strong>${escapeHtml(f.file || '')} :: ${escapeHtml(f.qualified_name || f.name)}</strong> ${severityBadge(f.severity)}`;
+            html += renderGroup('Fonctions modifiées', changes.modified || [], f => {
+                const details = [];
+                if (f.old_params || f.new_params) {
+                    details.push(`Paramètres : (${(f.old_params || []).join(', ')}) → (${(f.new_params || []).join(', ')})`);
+                }
+                if (f.params_reordered) details.push('Paramètres réordonnés');
+                if (f.param_types_changed) {
+                    details.push(`Types : (${(f.old_param_types || []).join(', ')}) → (${(f.new_param_types || []).join(', ')})`);
+                }
+                if (f.defaults_changed?.length) {
+                    details.push(`Valeurs par défaut : ${f.defaults_changed.map(d => `${d.param}: ${d.old} → ${d.new}`).join(', ')}`);
+                }
+                if (f.old_return !== f.new_return) {
+                    details.push(`Type de retour : ${f.old_return || ''} → ${f.new_return || ''}`);
+                }
+                if (f.old_async !== f.new_async) {
+                    details.push(`Async : ${f.old_async ? 'async' : 'sync'} → ${f.new_async ? 'async' : 'sync'}`);
+                }
+                if (f.old_visibility !== f.new_visibility) {
+                    details.push(`Visibilité : ${f.old_visibility || ''} → ${f.new_visibility || ''}`);
+                }
+                if (f.body_changed) details.push('Corps de la fonction modifié');
 
-                    if (f.old_params || f.new_params) {
-                        html += `<br>  Paramètres : (${escapeHtml((f.old_params || []).join(', '))}) → (${escapeHtml((f.new_params || []).join(', '))})`;
-                    }
-                    if (f.params_reordered) {
-                        html += `<br>  Paramètres réordonnés`;
-                    }
-                    if (f.param_types_changed) {
-                        html += `<br>  Types : (${escapeHtml((f.old_param_types || []).join(', '))}) → (${escapeHtml((f.new_param_types || []).join(', '))})`;
-                    }
-                    if (f.defaults_changed && f.defaults_changed.length > 0) {
-                        const dc = f.defaults_changed.map(d => `${d.param}: ${d.old} → ${d.new}`).join(', ');
-                        html += `<br>  Valeurs par défaut : ${escapeHtml(dc)}`;
-                    }
-                    if (f.old_return !== f.new_return) {
-                        html += `<br>  Type de retour : ${escapeHtml(f.old_return)} → ${escapeHtml(f.new_return)}`;
-                    }
-                    if (f.old_async !== f.new_async) {
-                        html += `<br>  Async : ${f.old_async ? 'async' : 'sync'} → ${f.new_async ? 'async' : 'sync'}`;
-                    }
-                    if (f.old_visibility !== f.new_visibility) {
-                        html += `<br>  Visibilité : ${escapeHtml(f.old_visibility)} → ${escapeHtml(f.new_visibility)}`;
-                    }
-                    if (f.body_changed) {
-                        html += '<br>  Corps de la fonction modifié';
-                    }
+                const name = f.qualified_name || f.name || '';
+                return `<li class="modified">
+                    <div class="detail-row">
+                        <strong>${escapeHtml(f.file || '')} :: ${escapeHtml(name)}</strong>
+                        ${severityBadge(f.severity)}
+                    </div>
+                    ${details.map(detail => `<p class="detail-note">${escapeHtml(detail)}</p>`).join('')}
+                </li>`;
+            });
 
-                    html += `</li>`;
-                });
-                html += `</ul>`;
-            }
-
-            if (!html) {
-                html = '<p style="color:#6c757d;">Aucun changement détecté.</p>';
-            }
-
-            details.innerHTML = html;
-
-            const impacts = data.details?.impacts || [];
+            let impactHtml = '';
             if (impacts.length > 0) {
-                let table = `<h3 style="color:#17a2b8;">Tests impactés (${impacts.length})</h3>`;
-                table += '<table style="width:100%;border-collapse:collapse;font-size:13px;background:#fff;">';
-                table += '<thead><tr><th style="text-align:left;padding:6px;border-bottom:1px solid #d8e0ea;">Test</th><th style="text-align:left;padding:6px;border-bottom:1px solid #d8e0ea;">Ligne</th><th style="text-align:left;padding:6px;border-bottom:1px solid #d8e0ea;">API</th><th style="text-align:left;padding:6px;border-bottom:1px solid #d8e0ea;">Raison</th><th style="text-align:left;padding:6px;border-bottom:1px solid #d8e0ea;">Responsable</th></tr></thead><tbody>';
-                impacts.forEach(imp => {
-                    table += `<tr>
-                        <td style="padding:6px;border-bottom:1px solid #eef2f7;"><code>${escapeHtml(imp.test_file)} :: ${escapeHtml(imp.test_name)}</code></td>
-                        <td style="padding:6px;border-bottom:1px solid #eef2f7;">${escapeHtml(imp.line)}</td>
-                        <td style="padding:6px;border-bottom:1px solid #eef2f7;"><code>${escapeHtml(imp.symbol)}</code> ${severityBadge(imp.severity)}</td>
-                        <td style="padding:6px;border-bottom:1px solid #eef2f7;">${escapeHtml(imp.reason)}</td>
-                        <td style="padding:6px;border-bottom:1px solid #eef2f7;">${escapeHtml(imp.owner || '')} <small style="color:#64748b;">(${escapeHtml(imp.owner_source || '')})</small></td>
-                    </tr>`;
-                });
-                table += '</tbody></table>';
-                details.innerHTML += table;
+                const rows = impacts.map(imp => `<tr>
+                    <td><code>${escapeHtml(imp.test_file)} :: ${escapeHtml(imp.test_name)}</code></td>
+                    <td>${escapeHtml(imp.line)}</td>
+                    <td><code>${escapeHtml(imp.symbol)}</code> ${severityBadge(imp.severity)}</td>
+                    <td>${escapeHtml(imp.reason)}</td>
+                    <td>${escapeHtml(imp.owner || '')}</td>
+                </tr>`).join('');
+                impactHtml = `<section class="result-group">
+                    <h3>Tests impactés<span class="section-count">${impacts.length}</span></h3>
+                    <div class="table-wrap" style="margin-top:14px;">
+                        <table class="impact-table">
+                            <thead><tr><th>Test</th><th>Ligne</th><th>API</th><th>Raison</th><th>Responsable</th></tr></thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>
+                </section>`;
             }
+
+            document.getElementById('detailsContainer').innerHTML = (html || impactHtml)
+                ? `${html}${impactHtml}`
+                : '<p class="empty-state">Aucun changement détecté.</p>';
 
             document.getElementById('reportBtn').classList.remove('hidden');
-            document.getElementById('markdownBtn').classList.remove('hidden');
+            document.getElementById('jsonBtn').classList.remove('hidden');
         }
 
         // Rapport HTML
@@ -760,7 +866,7 @@
             }
         }
 
-        async function downloadMarkdown() {
+        async function downloadJson() {
             const path = currentPath || document.getElementById('projectPath').value;
             if (!path) {
                 showError('Veuillez sélectionner un projet.');
@@ -770,27 +876,27 @@
             const newRef = document.getElementById('newRef').value;
             const includeInternal = document.getElementById('includeInternal')?.checked || false;
             try {
-                const res = await axios.post(`${API_URL}/generate-markdown`, {
+                const res = await axios.post(`${API_URL}/generate-json`, {
                     repo_path: path,
                     old_ref: oldRef,
                     new_ref: newRef,
                     include_internal: includeInternal
                 });
                 if (res.data.success) {
-                    const blob = new Blob([res.data.markdown], { type: 'text/markdown' });
+                    const blob = new Blob([JSON.stringify(res.data.json, null, 2)], { type: 'application/json' });
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = 'rapport_api.md';
+                    a.download = 'rapport_api.json';
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
                     URL.revokeObjectURL(url);
                 } else {
-                    showError(res.data.error || 'Erreur lors de la génération du Markdown.');
+                    showError(res.data.error || 'Erreur lors de la génération du JSON.');
                 }
             } catch (e) {
-                showError('Erreur lors de la génération du rapport Markdown.');
+                showError('Erreur lors de la génération du rapport JSON.');
             }
         }
 

@@ -39,6 +39,28 @@ class Service(BaseService):
     assert by_qname["Service._helper"].is_exported_api is False
 
 
+def test_class_inheritance_change_is_reported_as_breaking():
+    old_surface = extract_surface(
+        "class Animal:\n    pass\n\nclass Chien:\n    pass\n",
+        "classes.py",
+    )
+    new_surface = extract_surface(
+        "class Animal:\n    pass\n\nclass Chien(Animal):\n    pass\n",
+        "classes.py",
+    )
+
+    changes = compare_surfaces(old_surface, new_surface)
+
+    inheritance_finding = next(
+        finding
+        for finding in changes["findings"]
+        if finding["code"] == "CLASS_BASES_CHANGED"
+    )
+    assert inheritance_finding["qualified_name"] == "Chien"
+    assert inheritance_finding["severity"] == "breaking"
+    assert inheritance_finding["why"] == "Hiérarchie d'héritage de la classe modifiée."
+
+
 def test_java_extractor_formats_types_and_visibility():
     code = """
 public class Repo extends BaseRepo {
@@ -239,12 +261,17 @@ def test_reports_escape_html_and_render_markdown_and_email(tmp_path):
     generate_html_report(changes, impacts, output_path=str(out_html), repo="demo", old_ref="v1", new_ref="v2")
     html_text = out_html.read_text(encoding="utf-8")
     assert "vector&lt;int&gt;" in html_text
+    assert 'class="card card-breaking"' not in html_text
     assert "BREAKING" in html_text
+    assert "Responsable" in html_text
     assert "qa@example.com" in html_text
+    assert "CODEOWNERS" not in html_text
 
     md_text = generate_markdown_report(changes, impacts, repo="demo", old_ref="v1", new_ref="v2")
     assert "## Tests impactés" in md_text
     assert "`tests/test_calc.py::test_add`" in md_text
+    assert "Responsable" in md_text
+    assert "qa@example.com" in md_text
 
     payload = build_json_report("demo", changes, impacts, old_ref="v1", new_ref="v2")
     assert payload["summary"]["breaking"] == 1
@@ -253,3 +280,35 @@ def test_reports_escape_html_and_render_markdown_and_email(tmp_path):
     txt_body, html_body = build_email_content("demo", changes, impacts)
     assert "test_add" in txt_body
     assert "<strong>Calc.add</strong>" in html_body
+
+
+def test_html_report_groups_class_changes_and_shows_class_summary(tmp_path):
+    changes = {
+        "added": [],
+        "removed": [],
+        "modified": [],
+        "classes": {
+            "added": [
+                {"name": "NewService", "file": "service.py", "severity": "non_breaking"}
+            ],
+            "removed": [],
+            "modified": [
+                {
+                    "name": "Service",
+                    "file": "service.py",
+                    "severity": "breaking",
+                    "changes": ["Hiérarchie d'héritage modifiée."],
+                }
+            ],
+        },
+        "findings": [],
+    }
+    output = tmp_path / "class-report.html"
+
+    generate_html_report(changes, [], output_path=str(output), repo="demo")
+
+    html_text = output.read_text(encoding="utf-8")
+    assert '<span>2</span><div class="card-label">Changements de classes</div>' in html_text
+    assert '<h2>Classes ajoutées<span class="section-count">1</span></h2>' in html_text
+    assert '<h2>Classes modifiées<span class="section-count">1</span></h2>' in html_text
+    assert "Hiérarchie d&#x27;héritage modifiée." in html_text

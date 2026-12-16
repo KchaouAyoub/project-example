@@ -9,7 +9,7 @@ def clean_data(data: list, remove_empty: bool = True) -> list:
     return result
 
 
-def normalize_data(data: list, *, min_value=None, max_value=None) -> list:
+def normalize_data(data: list, *, min_value=None, max_value=10) -> list:
     """Normalise une liste sur l'intervalle [0, 1]."""
     if not data:
         return []
@@ -56,3 +56,8 @@ class DataAnalyzer:
 def multiply_by_two(data: list) -> list:
     """Multiplie chaque élément par 2"""
     return [x * 2 for x in data]
+def _private_helper(data: list, value: int) -> list:
+    """Fonction privée pour traitement interne"""
+    if not isinstance(value, int):
+        raise ValueError("Value must be an integer")
+    return [x + value for x in data]

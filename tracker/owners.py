@@ -16,7 +16,7 @@ try:
 except ImportError:
     yaml = None
 
-DEFAULT_OWNER_EMAIL = "team-backend@company.com"
+DEFAULT_OWNER_EMAIL = "api.change.tracker@gmail.com"
 
 DEFAULT_OWNER_ALIASES = {
     "ayoubkchaw": "kchawayoub@gmail.com",

@@ -46,7 +46,7 @@ _CPP_TEST_RE = re.compile(
 )
 
 
-def _language_from_path(file_path: str) -> Optional[str]:
+def _language_from_path(file_path: str,) -> Optional[str]:
     ext = os.path.splitext(file_path or "")[1].lower()
     return _EXT_LANG.get(ext)
 

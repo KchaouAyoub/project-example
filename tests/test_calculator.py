@@ -1,6 +1,6 @@
 import pytest
 
-from examples.calculator import add, divide, multiply, power, square
+from examples.calculator import add, divide, divide_by_two, multiply, power, square, modulo, subtract
 
 @pytest.mark.metadata(
     id="1", author="ayoubkchaw", domain="MATH", maxSeverity="major"
@@ -39,3 +39,19 @@ def test_square():
 )
 def test_power():
     assert power(2, 3) == 8
+
+@pytest.mark.metadata(
+    id="7", author="ayoubkchaw", domain="MATH", maxSeverity="minor"
+)
+def test_modulo():
+    assert modulo(10, 3) == 1
+@pytest.mark.metadata(
+    id="8", author="ayoubkchaw", domain="MATH", maxSeverity="minor"
+)  
+def test_subtract():
+    assert subtract(5, 3) == -2
+ 
+def test_divide_by_two():
+    import asyncio
+    result = asyncio.run(divide_by_two(10))
+    assert result == 5
