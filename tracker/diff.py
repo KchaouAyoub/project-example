@@ -104,11 +104,39 @@ def _compare_params(
 
     params_added: List[str] = []
     params_removed: List[str] = []
+    params_renamed: List[Dict[str, Any]] = []
     defaults_changed: List[Dict[str, Any]] = []
     reordered = False
 
+    # Détection des paramètres renommés à la même position
+    old_by_pos = {p.position: p for p in old_params}
+    new_by_pos = {p.position: p for p in new_params}
+    renamed_old_names = set()
+    renamed_new_names = set()
+    for pos, op in old_by_pos.items():
+        np = new_by_pos.get(pos)
+        if np and op.name not in new_by_name and np.name not in old_by_name:
+            renamed_old_names.add(op.name)
+            renamed_new_names.add(np.name)
+            params_renamed.append({"old": op.name, "new": np.name, "position": pos})
+            findings.append(
+                _finding(
+                    "PARAM_RENAMED",
+                    "signature",
+                    new_fn.name,
+                    new_fn.qualified_name,
+                    new_fn.file,
+                    new_fn.language,
+                    is_api,
+                    old_value=op.name,
+                    new_value=np.name,
+                    extra={"position": pos},
+                    line=new_fn.line,
+                )
+            )
+
     for p in new_params:
-        if p.name not in old_by_name:
+        if p.name not in old_by_name and p.name not in renamed_new_names:
             params_added.append(p.name)
             at_end = p.position == last_new_idx or all(
                 np.name not in old_by_name for np in new_params[p.position + 1 :]
@@ -130,7 +158,7 @@ def _compare_params(
             )
 
     for p in old_params:
-        if p.name not in new_by_name:
+        if p.name not in new_by_name and p.name not in renamed_old_names:
             params_removed.append(p.name)
             findings.append(
                 _finding(
@@ -167,11 +195,13 @@ def _compare_params(
             )
         )
 
-    # Types et valeurs par défaut des paramètres communs
+    # Types et valeurs par défaut des paramètres communs et renommés
     type_changed = False
-    for name in common_old:
-        op = old_by_name[name]
-        np = new_by_name[name]
+    comparable_pairs = [(old_by_name[name], new_by_name[name], name) for name in common_old]
+    for r in params_renamed:
+        comparable_pairs.append((old_by_name[r["old"]], new_by_name[r["new"]], f"{r['old']}->{r['new']}"))
+
+    for op, np, label in comparable_pairs:
         if op.type != np.type:
             type_changed = True
             findings.append(
@@ -183,13 +213,13 @@ def _compare_params(
                     new_fn.file,
                     new_fn.language,
                     is_api,
-                    old_value=f"{name}: {op.type}",
-                    new_value=f"{name}: {np.type}",
+                    old_value=f"{label}: {op.type}",
+                    new_value=f"{label}: {np.type}",
                     line=new_fn.line,
                 )
             )
         if op.default != np.default:
-            defaults_changed.append({"param": name, "old": op.default, "new": np.default})
+            defaults_changed.append({"param": label, "old": op.default, "new": np.default})
             findings.append(
                 _finding(
                     "PARAM_DEFAULT_CHANGED",
@@ -199,8 +229,8 @@ def _compare_params(
                     new_fn.file,
                     new_fn.language,
                     is_api,
-                    old_value=f"{name}={op.default}",
-                    new_value=f"{name}={np.default}",
+                    old_value=f"{label}={op.default}",
+                    new_value=f"{label}={np.default}",
                     line=new_fn.line,
                 )
             )
@@ -208,12 +238,130 @@ def _compare_params(
     details = {
         "params_added": params_added,
         "params_removed": params_removed,
+        "params_renamed": params_renamed,
         "params_reordered": reordered,
         "param_types_changed": type_changed
         or ([p.type for p in old_params] != [p.type for p in new_params]),
         "defaults_changed": defaults_changed,
     }
     return findings, details
+
+
+def _shape_dict_keys(shape: Optional[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    if not isinstance(shape, dict):
+        return {}
+    if shape.get("type") != "dict":
+        return {}
+    keys = shape.get("keys")
+    return keys if isinstance(keys, dict) else {}
+
+
+def _compare_return_shape(
+    old_fn: FunctionSymbol,
+    new_fn: FunctionSymbol,
+    is_api: bool,
+) -> List[Dict[str, Any]]:
+    old_shape = old_fn.return_shape
+    new_shape = new_fn.return_shape
+    if not old_shape and not new_shape:
+        return []
+    if old_shape == new_shape:
+        return []
+
+    findings: List[Dict[str, Any]] = []
+    old_keys = _shape_dict_keys(old_shape)
+    new_keys = _shape_dict_keys(new_shape)
+
+    if old_keys or new_keys:
+        old_names = set(old_keys)
+        new_names = set(new_keys)
+        added = sorted(new_names - old_names)
+        removed = sorted(old_names - new_names)
+        if added:
+            findings.append(
+                _finding(
+                    "RETURN_KEYS_ADDED",
+                    "behavior",
+                    new_fn.name,
+                    new_fn.qualified_name,
+                    new_fn.file,
+                    new_fn.language,
+                    is_api,
+                    old_value=[],
+                    new_value=added,
+                    extra={"keys": added},
+                    line=new_fn.line,
+                )
+            )
+        if removed:
+            findings.append(
+                _finding(
+                    "RETURN_KEYS_REMOVED",
+                    "behavior",
+                    new_fn.name,
+                    new_fn.qualified_name,
+                    new_fn.file,
+                    new_fn.language,
+                    is_api,
+                    old_value=removed,
+                    new_value=[],
+                    extra={"keys": removed},
+                    line=new_fn.line,
+                )
+            )
+
+        for key in sorted(old_names & new_names):
+            if old_keys[key] != new_keys[key]:
+                findings.append(
+                    _finding(
+                        "RETURN_KEY_FORMAT_CHANGED",
+                        "behavior",
+                        new_fn.name,
+                        new_fn.qualified_name,
+                        new_fn.file,
+                        new_fn.language,
+                        is_api,
+                        old_value=old_keys[key],
+                        new_value=new_keys[key],
+                        extra={"key": key},
+                        line=new_fn.line,
+                    )
+                )
+        if not findings:
+            findings.append(
+                _finding(
+                    "RETURN_FORMAT_CHANGED",
+                    "behavior",
+                    new_fn.name,
+                    new_fn.qualified_name,
+                    new_fn.file,
+                    new_fn.language,
+                    is_api,
+                    old_value=old_shape,
+                    new_value=new_shape,
+                    line=new_fn.line,
+                )
+            )
+        return findings
+
+    old_type = old_shape.get("type") if isinstance(old_shape, dict) else None
+    new_type = new_shape.get("type") if isinstance(new_shape, dict) else None
+    if old_type != new_type:
+        findings.append(
+            _finding(
+                "RETURN_FORMAT_CHANGED",
+                "behavior",
+                new_fn.name,
+                new_fn.qualified_name,
+                new_fn.file,
+                new_fn.language,
+                is_api,
+                old_value=old_shape,
+                new_value=new_shape,
+                line=new_fn.line,
+            )
+        )
+    return findings
 
 
 def compare_surfaces(
@@ -458,6 +606,9 @@ def compare_surfaces(
             and nfn.body_hash is not None
             and ofn.body_hash != nfn.body_hash
         )
+        return_shape_findings = _compare_return_shape(ofn, nfn, is_api)
+        if return_shape_findings:
+            fn_findings.extend(return_shape_findings)
         if body_changed and not fn_findings:
             fn_findings.append(
                 _finding(
@@ -491,6 +642,7 @@ def compare_surfaces(
             "codes": [f["code"] for f in fn_findings],
             "params_added": p_details["params_added"],
             "params_removed": p_details["params_removed"],
+            "params_renamed": p_details["params_renamed"],
             "params_reordered": p_details["params_reordered"],
             "param_types_changed": p_details["param_types_changed"],
             "defaults_changed": p_details["defaults_changed"],
@@ -520,6 +672,13 @@ def compare_surfaces(
         if ofn.signature != nfn.signature:
             modified["old_signature"] = ofn.signature
             modified["new_signature"] = nfn.signature
+        if ofn.return_shape != nfn.return_shape:
+            modified["old_return_shape"] = ofn.return_shape
+            modified["new_return_shape"] = nfn.return_shape
+            old_keys = sorted(_shape_dict_keys(ofn.return_shape))
+            new_keys = sorted(_shape_dict_keys(nfn.return_shape))
+            modified["return_keys_added"] = sorted(set(new_keys) - set(old_keys))
+            modified["return_keys_removed"] = sorted(set(old_keys) - set(new_keys))
 
         changes["modified"].append(modified)
 
@@ -575,6 +734,7 @@ def _dict_to_fn_symbol(d: Dict[str, Any]) -> FunctionSymbol:
         body_hash=d.get("body_hash"),
         is_exported_api=bool(d.get("is_exported_api", True)),
         signature=str(d.get("signature", name)),
+        return_shape=d.get("return_shape") if isinstance(d.get("return_shape"), dict) else None,
     )
 
 

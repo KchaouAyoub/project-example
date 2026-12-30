@@ -31,9 +31,11 @@ extractors/            tracker/diff.py                tracker/impact.py         
 
 ## 2. Langages pris en charge
 
-- **Python** (`.py`, `.pyw`) : AST standard (`ast`), classes + héritage, méthodes avec noms qualifiés (`Classe.méthode`), types, valeurs par défaut, `*args`/`**kwargs`, `async`, décorateurs, visibilité (`_interne`, `__privé`, `__all__`), `body_hash` sur le corps seul.
-- **Java** (`.java`) : AST `javalang` (avec fallback regex), classes/interfaces/enums, constructeurs, méthodes qualifiées, formatage lisible des types génériques/tableaux (`List<String>`, `int[]`), modificateurs, annotations, visibilité.
-- **C / C++** (`.c`, `.h`, `.cc`, `.hh`, `.cpp`, `.cxx`, `.hpp`) : extracteur sans dépendance externe, classes/structs, suivi des sections `public:`/`protected:`/`private:`, valeurs par défaut des paramètres, modificateurs (`static`, `virtual`, `const`, etc.).
+- **Python** (`.py`, `.pyw`) : AST standard (`ast`), classes + héritage, méthodes avec noms qualifiés (`Classe.méthode`), types, valeurs par défaut, `*args`/`**kwargs`, `async`, décorateurs, visibilité (`_interne`, `__privé`, `__all__`), `body_hash` sur le corps seul (sans attributs de position ni docstring).
+- **Java** (`.java`) : AST `javalang` (avec fallback regex), classes/interfaces/enums, constructeurs, méthodes qualifiées, formatage lisible des types génériques/tableaux (`List<String>`, `int[]`), modificateurs, annotations, visibilité et empreinte du corps de méthode.
+- **C / C++** (`.c`, `.h`, `.cc`, `.hh`, `.cpp`, `.cxx`, `.hpp`) : extracteur sans dépendance externe, classes/structs, suivi des sections `public:`/`protected:`/`private:`, valeurs par défaut des paramètres, modificateurs (`static`, `virtual`, `const`, etc.) et empreinte textuelle du corps (les changements de mise en forme peuvent donc être signalés).
+
+Quand la signature ne change pas mais que l'empreinte du corps diffère, le diff émet `BEHAVIORAL_SUSPECTED` avec la sévérité `potentially_breaking`. C'est un signalement statique, pas une preuve d'un changement de résultat : un refactoring peut produire un faux positif. Une empreinte identique n'est pas signalée.
 
 ---
 

@@ -30,4 +30,4 @@ class APIClient:
     def __repr__(self) -> str:
         return f"APIClient(base_url={self.base_url!r})"
     def export(data):
-        return {"nom": data, "prix": 1}
+        return {"noun": data, "prix": 1}

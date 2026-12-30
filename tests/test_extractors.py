@@ -158,6 +158,11 @@ def test_body_only_change_omits_unchanged_signature_details():
 
     modified = changes["modified"][0]
     assert modified["body_changed"] is True
+    assert modified["codes"] == ["BEHAVIORAL_SUSPECTED"]
+    assert modified["severity"] == "potentially_breaking"
+    assert modified["reasons"] == [
+        "Signature inchangée mais corps de la fonction modifié."
+    ]
     for field in (
         "old_params",
         "new_params",
@@ -167,6 +172,76 @@ def test_body_only_change_omits_unchanged_signature_details():
         "new_signature",
     ):
         assert field not in modified
+
+
+@pytest.mark.parametrize(
+    ("filename", "old_code", "new_code"),
+    [
+        (
+            "Calculator.java",
+            "class Calculator { public int add(int a, int b) { return a + b; } }",
+            "class Calculator { public int add(int a, int b) { return a - b; } }",
+        ),
+        (
+            "calculator.cpp",
+            "int add(int a, int b) { return a + b; }",
+            "int add(int a, int b) { return a - b; }",
+        ),
+    ],
+)
+def test_java_and_cpp_body_only_changes_are_behaviorally_suspected(
+    filename, old_code, new_code
+):
+    changes = compare_apis(
+        extract_functions(old_code, filename),
+        extract_functions(new_code, filename),
+    )
+
+    modified = changes["modified"][0]
+    assert modified["body_changed"] is True
+    assert modified["codes"] == ["BEHAVIORAL_SUSPECTED"]
+    assert modified["severity"] == "potentially_breaking"
+
+
+@pytest.mark.parametrize(
+    ("filename", "old_code", "new_code"),
+    [
+        (
+            "calculator.py",
+            'def add(a, b):\n    """Original docs."""\n    return a + b\n',
+            'def add(a, b):\n    """Updated docs."""\n    return a + b\n',
+        ),
+        (
+            "Calculator.java",
+            "class Calculator { public int add(int a, int b) { return a + b; } }",
+            "class Calculator { // comment\n public int add(int a, int b) {\n return a + b;\n } }",
+        ),
+    ],
+)
+def test_python_and_java_non_behavioral_body_edits_are_ignored(
+    filename, old_code, new_code
+):
+    changes = compare_apis(
+        extract_functions(old_code, filename),
+        extract_functions(new_code, filename),
+    )
+
+    assert changes["modified"] == []
+
+
+def test_cpp_body_reformatting_is_reported_by_text_hash():
+    old_code = "int add(int a, int b) { return a + b; }"
+    new_code = "int add(int a, int b) {\n    return a + b;\n}"
+
+    changes = compare_apis(
+        extract_functions(old_code, "calculator.cpp"),
+        extract_functions(new_code, "calculator.cpp"),
+    )
+
+    modified = changes["modified"][0]
+    assert modified["body_changed"] is True
+    assert modified["codes"] == ["BEHAVIORAL_SUSPECTED"]
+    assert modified["severity"] == "potentially_breaking"
 
 
 @pytest.mark.metadata(

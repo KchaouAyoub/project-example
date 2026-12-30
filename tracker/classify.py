@@ -26,13 +26,18 @@ BREAKING_CODES = {
     "RETURN_TYPE_CHANGED",
     "ASYNC_CHANGED",
     "VISIBILITY_DOWN",
+    "RETURN_KEYS_REMOVED",
+    "RETURN_KEY_FORMAT_CHANGED",
+    "RETURN_FORMAT_CHANGED",
 }
 
 POTENTIAL_CODES = {
     "PARAM_DEFAULT_CHANGED",
     "PARAM_OPTIONAL_INSERTED",
+    "PARAM_RENAMED",
     "DECORATORS_CHANGED",
     "BEHAVIORAL_SUSPECTED",
+    "RETURN_KEYS_ADDED",
 }
 
 
@@ -104,6 +109,9 @@ def _breaking_why(code: str) -> str:
         "RETURN_TYPE_CHANGED": "Type de retour modifié.",
         "ASYNC_CHANGED": "Mode synchrone/asynchrone modifié.",
         "VISIBILITY_DOWN": "Visibilité réduite (ex. public → private).",
+        "RETURN_KEYS_REMOVED": "Clés supprimées du format de retour.",
+        "RETURN_KEY_FORMAT_CHANGED": "Format ou type modifié pour une clé du retour.",
+        "RETURN_FORMAT_CHANGED": "Format de retour modifié.",
     }.get(code, "Contrat d'API publique modifié.")
 
 
@@ -111,6 +119,8 @@ def _potential_why(code: str) -> str:
     return {
         "PARAM_DEFAULT_CHANGED": "Valeur par défaut modifiée : le comportement peut changer pour les appelants existants.",
         "PARAM_OPTIONAL_INSERTED": "Paramètre optionnel inséré au milieu de la liste.",
+        "PARAM_RENAMED": "Paramètre renommé à la même position : les appels par mot-clé peuvent casser.",
         "DECORATORS_CHANGED": "Décorateurs ou modificateurs modifiés.",
         "BEHAVIORAL_SUSPECTED": "Signature inchangée mais corps de la fonction modifié.",
+        "RETURN_KEYS_ADDED": "Clés ajoutées au format de retour.",
     }.get(code, "Changement potentiellement cassant.")

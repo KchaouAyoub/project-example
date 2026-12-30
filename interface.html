@@ -447,6 +447,13 @@
                 <input type="checkbox" id="includeInternal" style="width:auto;min-height:auto;">
                 Inclure les symboles internes / privés
             </label>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:500;cursor:pointer;">
+                <input type="checkbox" id="notifyEmails" style="width:auto;min-height:auto;" onchange="document.getElementById('notifyToGroup').classList.toggle('hidden', !this.checked)">
+                Envoyer les notifications e-mail aux responsables
+            </label>
+            <div id="notifyToGroup" class="hidden" style="margin-top:8px;">
+                <input type="email" id="notifyTo" placeholder="Destinataire de test optionnel (sinon responsables détectés)">
+            </div>
 
             <div class="btn-group">
                 <button id="analyzeBtn" onclick="runAnalysis()">Lancer l'analyse (Git)</button>
@@ -634,12 +641,16 @@
             hideError();
 
             const includeInternal = document.getElementById('includeInternal')?.checked || false;
+            const notify = document.getElementById('notifyEmails')?.checked || false;
+            const notifyTo = document.getElementById('notifyTo')?.value.trim() || null;
             try {
                 const res = await axios.post(`${API_URL}/analyze`, {
                     repo_path: path,
                     old_ref: oldRef,
                     new_ref: newRef,
-                    include_internal: includeInternal
+                    include_internal: includeInternal,
+                    notify: notify,
+                    notify_to: notifyTo
                 });
                 currentResult = res.data;
                 displayResults(currentResult);
@@ -670,10 +681,14 @@
             hideError();
 
             const includeInternal = document.getElementById('includeInternal')?.checked || false;
+            const notify = document.getElementById('notifyEmails')?.checked || false;
+            const notifyTo = document.getElementById('notifyTo')?.value.trim() || null;
             try {
                 const res = await axios.post(`${API_URL}/analyze-no-git`, {
                     repo_path: path,
-                    include_internal: includeInternal
+                    include_internal: includeInternal,
+                    notify: notify,
+                    notify_to: notifyTo
                 });
                 if (res.data.error) {
                     showError(res.data.error);
@@ -735,6 +750,18 @@
             };
 
             let html = '';
+            if (data.notifications) {
+                if (data.notifications.error) {
+                    html += `<div class="error" style="display:block;margin-bottom:16px;">Erreur d'envoi e-mail : ${escapeHtml(data.notifications.error)}</div>`;
+                } else if (data.notifications.sent && data.notifications.sent.length) {
+                    const summaryList = data.notifications.sent
+                        .map(item => `${escapeHtml(item.email)} (${item.test_count} test(s))`)
+                        .join(', ');
+                    html += `<div style="background:#dcfce7;color:#166534;padding:10px 14px;border-radius:6px;margin-bottom:16px;">Notifications e-mail envoyées à : ${summaryList}</div>`;
+                } else if (data.notifications.message) {
+                    html += `<div style="background:#f1f5f9;color:#334155;padding:10px 14px;border-radius:6px;margin-bottom:16px;">${escapeHtml(data.notifications.message)}</div>`;
+                }
+            }
             const classTitles = {
                 added: 'Classes ajoutées',
                 removed: 'Classes supprimées',

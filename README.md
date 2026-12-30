@@ -9,7 +9,7 @@ API Change Tracker analyse les changements d'API entre deux versions d'un projet
 - Comparaison entre deux fichiers locaux précis.
 - Extraction des fonctions, méthodes et classes Python, Java et C/C++ (noms qualifiés, visibilité, valeurs par défaut).
 - Classification par sévérité (`breaking`, `potentially_breaking`, `non_breaking`) et filtrage des symboles privés (`--include-internal`).
-- Détection des paramètres ajoutés/supprimés/réordonnés, types, valeurs par défaut, type de retour, mode asynchrone, décorateurs et corps de fonction.
+- Détection des paramètres ajoutés/supprimés/réordonnés, types, valeurs par défaut, type de retour, mode asynchrone, décorateurs, corps de fonction et format de retour (clés ajoutées/supprimées/modifiées).
 - Détection des tests impactés multi-langages (AST + imports Python, `@Test` Java, `TEST(...)` C++) avec ligne et justification.
 - Résolution des responsables (`CODEOWNERS` → `.api-tracker.json`/`.yml` → `@pytest.mark.metadata` → `git blame`/`git log`).
 - Notifications email opt-in (`--notify`) groupées par propriétaire (corps texte/HTML + pièce jointe JSON).

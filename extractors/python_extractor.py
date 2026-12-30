@@ -60,6 +60,91 @@ def _body_hash(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _literal_name(node: ast.AST) -> str:
+    if isinstance(node, ast.Dict):
+        return "dict"
+    if isinstance(node, ast.List):
+        return "list"
+    if isinstance(node, ast.Tuple):
+        return "tuple"
+    if isinstance(node, ast.Set):
+        return "set"
+    if isinstance(node, ast.Constant):
+        if node.value is None:
+            return "None"
+        return type(node.value).__name__
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Call):
+        func = _safe_unparse(node.func)
+        return f"{func}()" if func else "call"
+    return "unknown"
+
+
+def _return_shape(node: ast.AST) -> Dict[str, Any]:
+    if isinstance(node, ast.Dict):
+        keys: Dict[str, Dict[str, Any]] = {}
+        for key_node, value_node in zip(node.keys, node.values):
+            if key_node is None:
+                continue
+            if isinstance(key_node, ast.Constant) and isinstance(key_node.value, str):
+                key = key_node.value
+            else:
+                key = _safe_unparse(key_node) or "?"
+            keys[key] = _return_shape(value_node)
+        return {"type": "dict", "keys": keys}
+    if isinstance(node, ast.List):
+        items = [_return_shape(item) for item in node.elts]
+        item_shapes = {repr(item) for item in items}
+        return {"type": "list", "item": items[0] if len(item_shapes) == 1 and items else {"type": "unknown"}}
+    if isinstance(node, ast.Tuple):
+        return {"type": "tuple", "items": [_return_shape(item) for item in node.elts]}
+    if isinstance(node, ast.Set):
+        return {"type": "set"}
+    if isinstance(node, ast.Constant):
+        return {"type": "None" if node.value is None else type(node.value).__name__}
+    if isinstance(node, ast.Name):
+        return {"type": "name", "name": node.id}
+    if isinstance(node, ast.Call):
+        func = _safe_unparse(node.func)
+        return {"type": "call", "name": func or "unknown"}
+    if isinstance(node, ast.IfExp):
+        true_shape = _return_shape(node.body)
+        false_shape = _return_shape(node.orelse)
+        return true_shape if true_shape == false_shape else {"type": "union", "items": [true_shape, false_shape]}
+    return {"type": _literal_name(node)}
+
+
+def _extract_return_shape(node: ast.FunctionDef | ast.AsyncFunctionDef) -> Optional[Dict[str, Any]]:
+    assignments: Dict[str, ast.AST] = {}
+    for stmt in ast.walk(node):
+        if isinstance(stmt, ast.Assign):
+            for target in stmt.targets:
+                if isinstance(target, ast.Name):
+                    assignments[target.id] = stmt.value
+        elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+            assignments[stmt.target.id] = stmt.value
+
+    def resolve(value: ast.AST) -> Dict[str, Any]:
+        if isinstance(value, ast.Name) and value.id in assignments:
+            assigned = assignments[value.id]
+            if assigned is not value:
+                return _return_shape(assigned)
+        return _return_shape(value)
+
+    shapes: List[Dict[str, Any]] = []
+    for stmt in ast.walk(node):
+        if isinstance(stmt, ast.Return) and stmt.value is not None:
+            shape = resolve(stmt.value)
+            if shape not in shapes:
+                shapes.append(shape)
+    if not shapes:
+        return None
+    if len(shapes) == 1:
+        return shapes[0]
+    return {"type": "union", "items": shapes}
+
+
 def _extract_params(node: ast.FunctionDef | ast.AsyncFunctionDef) -> List[ParamSymbol]:
     args = node.args
     params: List[ParamSymbol] = []
@@ -214,6 +299,7 @@ class PythonExtractor(BaseExtractor):
                             body_hash=_body_hash(child),
                             is_exported_api=is_exported(child.name, parent_class, visibility),
                             signature=_format_signature(child.name, params, return_type, is_async),
+                            return_shape=_extract_return_shape(child),
                         )
                     )
 

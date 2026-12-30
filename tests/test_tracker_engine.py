@@ -141,6 +141,33 @@ def _internal_fn(extra):
     assert by_name["optional_end"]["severity"] == "non_breaking"
 
 
+def test_return_dict_key_changes_are_named_precisely():
+    old_surface = extract_surface(
+        """
+def fetch() -> dict:
+    return {"id": 1, "name": "Ada"}
+""",
+        "api.py",
+    )
+    new_surface = extract_surface(
+        """
+def fetch() -> dict:
+    return {"id": 1, "email": "ada@example.com"}
+""",
+        "api.py",
+    )
+
+    diff = compare_surfaces(old_surface, new_surface)
+    finding_codes = {finding["code"] for finding in diff["findings"]}
+
+    assert "RETURN_KEYS_ADDED" in finding_codes
+    assert "RETURN_KEYS_REMOVED" in finding_codes
+    modified = diff["modified"][0]
+    assert modified["return_keys_added"] == ["email"]
+    assert modified["return_keys_removed"] == ["name"]
+    assert "BEHAVIORAL_SUSPECTED" not in modified["codes"]
+
+
 def test_impact_analysis_python_imports_java_and_cpp(tmp_path):
     tests_dir = tmp_path / "tests"
     tests_dir.mkdir()
@@ -312,3 +339,19 @@ def test_html_report_groups_class_changes_and_shows_class_summary(tmp_path):
     assert '<h2>Classes ajoutées<span class="section-count">1</span></h2>' in html_text
     assert '<h2>Classes modifiées<span class="section-count">1</span></h2>' in html_text
     assert "Hiérarchie d&#x27;héritage modifiée." in html_text
+
+
+def test_param_rename_at_same_position_is_detected():
+    old_surface = extract_surface("def compute(amount: int) -> int:\n    return amount\n", "calc.py")
+    new_surface = extract_surface("def compute(value: int) -> int:\n    return value\n", "calc.py")
+    diff = compare_surfaces(old_surface, new_surface)
+
+    codes = [f["code"] for f in diff["findings"]]
+    assert "PARAM_RENAMED" in codes
+    assert "PARAM_ADDED" not in codes
+    assert "PARAM_REMOVED" not in codes
+    renamed_finding = next(f for f in diff["findings"] if f["code"] == "PARAM_RENAMED")
+    assert renamed_finding["severity"] == "potentially_breaking"
+    assert renamed_finding["old_value"] == "amount"
+    assert renamed_finding["new_value"] == "value"
+    assert diff["modified"][0]["params_renamed"] == [{"old": "amount", "new": "value", "position": 0}]

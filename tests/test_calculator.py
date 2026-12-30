@@ -40,18 +40,20 @@ def test_square():
 def test_power():
     assert power(2, 3) == 8
 
-@pytest.mark.metadata(
-    id="7", author="ayoubkchaw", domain="MATH", maxSeverity="minor"
-)
+
 def test_modulo():
     assert modulo(10, 3) == 1
+    assert modulo(10, 5) == 0
 @pytest.mark.metadata(
     id="8", author="ayoubkchaw", domain="MATH", maxSeverity="minor"
 )  
 def test_subtract():
     assert subtract(5, 3) == -2
- 
+@pytest.mark.metadata(
+    id="9", author="unknown", domain="MATH", maxSeverity="minor"
+)
 def test_divide_by_two():
     import asyncio
     result = asyncio.run(divide_by_two(10))
-    assert result == 5
+    assert result == 2.5
+    assert asyncio.run(divide_by_two(10, 5)) == 2

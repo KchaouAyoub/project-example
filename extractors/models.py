@@ -53,6 +53,7 @@ class FunctionSymbol:
     body_hash: Optional[str] = None
     is_exported_api: bool = True
     signature: str = ""
+    return_shape: Optional[Dict[str, Any]] = None
 
     def to_legacy_dict(self) -> Dict[str, Any]:
         """Convertit vers le format dict historique compatible avec les tests/CLI."""
@@ -75,6 +76,12 @@ class FunctionSymbol:
             "line": self.line,
             "language": self.language,
             "signature": self.signature,
+            "return_shape": self.return_shape,
+            "return_keys": (
+                sorted(self.return_shape.get("keys", {}).keys())
+                if self.return_shape and self.return_shape.get("type") == "dict"
+                else []
+            ),
         }
 
 

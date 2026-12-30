@@ -3,7 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +16,7 @@ from api_tracker import (
     detect_changes,
     generate_html_report,
     is_git_repo,
+    notify_impacted_tests,
 )
 from extractors import SUPPORTED_EXTENSIONS, extract_functions as extract_source_functions, extract_surface
 from tracker import (
@@ -42,11 +43,15 @@ class AnalysisRequest(BaseModel):
     old_ref: str = "HEAD"
     new_ref: str = "HEAD"
     include_internal: bool = False
+    notify: bool = False
+    notify_to: Optional[str] = None
 
 
 class SnapshotRequest(BaseModel):
     repo_path: str
     include_internal: bool = False
+    notify: bool = False
+    notify_to: Optional[str] = None
 
 
 def extract_all_functions(code: str, filename: str = "<memory>") -> List[Dict[str, Any]]:
@@ -110,10 +115,31 @@ def _format_api_response(
     old_ref: str = "",
     new_ref: str = "",
     is_git: bool = True,
+    notify: bool = False,
+    notify_to: Optional[str] = None,
 ) -> Dict[str, Any]:
     config = load_tracker_config(repo_path)
     impacts = analyze_impact(repo_path, changes)
     owners = resolve_owners(repo_path, impacts, config=config)
+
+    notifications: Optional[Dict[str, Any]] = None
+    if notify:
+        if not impacts:
+            notifications = {"sent": [], "message": "Aucun test impacté à notifier."}
+        else:
+            try:
+                override = (notify_to or "").strip() or None
+                sent = notify_impacted_tests(
+                    repo_path,
+                    changes,
+                    impacts,
+                    owners=owners,
+                    recipient_override=override,
+                )
+                notifications = {"sent": sent, "error": None}
+            except Exception as exc:
+                notifications = {"sent": [], "error": str(exc)}
+
     payload = build_json_report(
         repo_path,
         changes,
@@ -134,6 +160,7 @@ def _format_api_response(
         "classes_changed": summary["classes_changed"],
         "is_git": is_git,
         "analysis_type": "git" if is_git else "snapshot",
+        "notifications": notifications,
         "details": {
             "changes": payload["changes"],
             "classes": payload["classes"],
@@ -214,6 +241,8 @@ def analyze(request: AnalysisRequest):
             old_ref=request.old_ref,
             new_ref=request.new_ref,
             is_git=True,
+            notify=request.notify,
+            notify_to=request.notify_to,
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -255,6 +284,8 @@ def analyze_no_git(request: SnapshotRequest):
             old_ref="snapshot",
             new_ref="working-tree",
             is_git=False,
+            notify=request.notify,
+            notify_to=request.notify_to,
         )
     except Exception as e:
         return {"error": str(e), "need_snapshot": True}
